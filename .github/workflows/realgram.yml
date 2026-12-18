@@ -85,7 +85,7 @@ jobs:
           git config --global http.lowSpeedTime 30
           for attempt in 1 2 3 4 5 6 7 8; do
             if /usr/bin/timeout 900 git submodule update --init --recursive --force --depth 1 --jobs 4; then
-              EMPTY="$(git submodule foreach --quiet --recursive '[ -z "$(git ls-files --deleted | head -1)" ] || echo $displaypath')"
+              EMPTY="$(git submodule foreach --quiet --recursive 'ls -A | grep -qv "^\.git$" || echo $displaypath')"
               [ -z "$EMPTY" ] && exit 0
               echo "Not checked out: $EMPTY"
             fi
