@@ -54,18 +54,6 @@ jobs:
           persist-credentials: false
           path: TBuild\tdesktop
 
-      - &submodules
-        name: Submodules
-        shell: bash
-        run: |
-          # Forty repositories: one failed connection must not fail the build.
-          for attempt in 1 2 3 4 5 6; do
-            git -C TBuild/tdesktop submodule update --init --recursive --depth 1 --jobs 4 && exit 0
-            echo "Attempt $attempt failed"
-            sleep $((attempt * 20))
-          done
-          exit 1
-
       - &setup
         name: Cache key
         shell: bash
@@ -75,8 +63,40 @@ jobs:
           git config --global user.email "build@example.com"
           git config --global user.name "Build"
 
+      - name: Are the libraries ready
+        id: done
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            TBuild\Libraries
+            TBuild\ThirdParty
+          key: ${{ env.LIBS_KEY }}-complete
+          lookup-only: true
+
+      - &submodules
+        name: Submodules
+        if: steps.done.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          # Forty repositories: one failed connection must not fail the build. With --force a module that was fetched
+          # but not checked out by a failed attempt is checked out by the next one.
+          cd TBuild/tdesktop
+          git config --global http.lowSpeedLimit 1000
+          git config --global http.lowSpeedTime 30
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if /usr/bin/timeout 900 git submodule update --init --recursive --force --depth 1 --jobs 4; then
+              EMPTY="$(git submodule foreach --quiet --recursive '[ -z "$(git ls-files --deleted | head -1)" ] || echo $displaypath')"
+              [ -z "$EMPTY" ] && exit 0
+              echo "Not checked out: $EMPTY"
+            fi
+            echo "Attempt $attempt failed"
+            sleep $((attempt * 15))
+          done
+          exit 1
+
       - &space
         name: Free up disk space
+        if: steps.done.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $unused = @(
@@ -99,18 +119,20 @@ jobs:
 
       - &restore
         name: Restore the libraries
+        if: steps.done.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v5
         with:
           path: |
             TBuild\Libraries
             TBuild\ThirdParty
-          key: ${{ env.LIBS_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index }}
+          key: ${{ env.LIBS_KEY }}-complete
           restore-keys: |
             ${{ env.LIBS_KEY }}-
             libraries-release-
 
-      - name: Are they ready
+      - name: What is there
         id: ready
+        if: steps.done.outputs.cache-hit != 'true'
         shell: bash
         run: |
           if [ "$(cat TBuild/Libraries/complete 2>/dev/null)" = "$LIBS_KEY" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
@@ -118,6 +140,7 @@ jobs:
 
       - &msvc
         name: Visual C++ tools
+        if: steps.done.outputs.cache-hit != 'true'
         uses: Eden-CI/msvc-dev-cmd@1bd71f95d6f3d1b2b3395b335cc63bcdc90cf223
         with:
           arch: x64
@@ -126,7 +149,7 @@ jobs:
 
       - name: Build the libraries
         id: build
-        if: steps.ready.outputs.yes != 'true'
+        if: steps.done.outputs.cache-hit != 'true' && steps.ready.outputs.yes != 'true'
         # Leaves time to save what is done.
         timeout-minutes: 300
         continue-on-error: true
@@ -144,17 +167,26 @@ jobs:
           find TBuild/Libraries/ -regextype posix-extended -type f ! -name complete ! -regex ".*/win64/($SOURCES)/.*" ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' ')' -delete || true
           du -sh TBuild/Libraries/ TBuild/ThirdParty/
 
-      - name: Save the libraries
-        if: always() && steps.ready.outputs.yes != 'true' && steps.build.outcome != 'skipped'
+      - name: Save what is done
+        if: always() && steps.build.outcome == 'failure'
         uses: actions/cache/save@v5
         with:
           path: |
             TBuild\Libraries
             TBuild\ThirdParty
-          key: ${{ env.LIBS_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index }}
+          key: ${{ env.LIBS_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
+
+      - name: Save the libraries
+        if: steps.build.outcome == 'success' || steps.ready.outputs.yes == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            TBuild\Libraries
+            TBuild\ThirdParty
+          key: ${{ env.LIBS_KEY }}-complete
 
       - name: Not ready yet
-        if: steps.ready.outputs.yes != 'true' && steps.build.outcome != 'success'
+        if: steps.build.outcome == 'failure'
         shell: bash
         run: |
           echo "::warning::Libraries are not finished: $(ls TBuild/Libraries/win64/cache_keys 2>/dev/null | wc -l) ready"
@@ -172,8 +204,8 @@ jobs:
     steps:
       - *directories
       - *checkout
-      - *submodules
       - *setup
+      - *submodules
       - *space
       - *restore
       - *msvc
