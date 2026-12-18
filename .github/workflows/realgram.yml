@@ -1,0 +1,173 @@
+name: RealGram for Windows
+
+# Builds RealGram.exe (64-bit, Release). Run it by hand: Actions > RealGram for Windows > Run workflow.
+# The libraries take hours the first time and are cached after that. Every library that is ready is kept even when a
+# job runs out of time: the second job, or the next run, goes on from there.
+# Secrets TG_API_ID and TG_API_HASH (https://my.telegram.org): without them the build uses Telegram's test pair, with
+# which logging in mostly fails.
+
+on:
+  workflow_dispatch:
+    inputs:
+      only_libraries:
+        description: "Only the libraries, without the program"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: realgram-windows
+  cancel-in-progress: false
+
+env:
+  SDK: 10.0.26100.0
+  TOOLSET: "14.44"
+
+jobs:
+  libraries:
+    name: Libraries, part ${{ matrix.part }}
+    runs-on: windows-latest
+    timeout-minutes: 355
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - &directories
+        name: Prepare directories
+        run: |
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+
+      - &checkout
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+          path: TBuild\tdesktop
+
+      - &setup
+        name: Cache key
+        shell: bash
+        run: |
+          KEY="$(cat TBuild/tdesktop/Telegram/build/prepare/prepare.py TBuild/tdesktop/Telegram/build/qt_version.py | sha256sum | cut -c1-16)"
+          echo "LIBS_KEY=libraries-release-$KEY" >> "$GITHUB_ENV"
+          git config --global user.email "build@example.com"
+          git config --global user.name "Build"
+          df -h /c
+
+      - &restore
+        name: Restore the libraries
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            TBuild\Libraries
+            TBuild\ThirdParty
+          key: ${{ env.LIBS_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index }}
+          restore-keys: |
+            ${{ env.LIBS_KEY }}-
+            libraries-release-
+
+      - name: Are they ready
+        id: ready
+        shell: bash
+        run: |
+          if [ "$(cat TBuild/Libraries/complete 2>/dev/null)" = "$LIBS_KEY" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+          ls TBuild/Libraries/win64/cache_keys 2>/dev/null | tr '\n' ' ' || true
+
+      - &msvc
+        name: Visual C++ tools
+        uses: Eden-CI/msvc-dev-cmd@1bd71f95d6f3d1b2b3395b335cc63bcdc90cf223
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: ${{ env.TOOLSET }}
+
+      - name: Build the libraries
+        id: build
+        if: steps.ready.outputs.yes != 'true'
+        # Leaves time to save what is done.
+        timeout-minutes: 300
+        continue-on-error: true
+        run: TBuild\tdesktop\Telegram\build\prepare\win.bat skip-debug silent
+
+      - name: Keep what the program needs
+        if: steps.build.outcome == 'success'
+        shell: bash
+        run: |
+          find TBuild/Libraries/ '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' ')' -type f ')' -o -empty ')' -delete || true
+          echo "$LIBS_KEY" > TBuild/Libraries/complete
+          du -sh TBuild/Libraries/ TBuild/ThirdParty/
+
+      - name: Save the libraries
+        if: always() && steps.ready.outputs.yes != 'true' && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            TBuild\Libraries
+            TBuild\ThirdParty
+          key: ${{ env.LIBS_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index }}
+
+      - name: Not ready yet
+        if: steps.ready.outputs.yes != 'true' && steps.build.outcome != 'success'
+        shell: bash
+        run: |
+          echo "::warning::Libraries are not finished: $(ls TBuild/Libraries/win64/cache_keys 2>/dev/null | wc -l) ready"
+          [ "${{ matrix.part }}" = "1" ]
+
+  program:
+    name: RealGram.exe
+    needs: libraries
+    if: ${{ !inputs.only_libraries }}
+    runs-on: windows-latest
+    timeout-minutes: 355
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - *directories
+      - *checkout
+      - *setup
+      - *restore
+      - *msvc
+
+      - name: Configure
+        env:
+          API_ID: ${{ secrets.TG_API_ID }}
+          API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          set "API=-D TDESKTOP_API_ID=%API_ID% -D TDESKTOP_API_HASH=%API_HASH%"
+          if "%API_ID%"=="" (
+            echo ::warning::TG_API_ID is not set: a test build, logging in mostly fails
+            set "API=-D TDESKTOP_API_TEST=ON"
+          )
+          cd TBuild\tdesktop\Telegram
+          call configure.bat -G "Ninja Multi-Config" %API% ^
+            -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+
+      - name: Build
+        run: cmake --build TBuild\tdesktop\out --config Release --target Telegram --parallel -- -k 0
+
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir artifact
+          cp TBuild/tdesktop/out/Release/RealGram.exe artifact/
+          cp TBuild/tdesktop/LICENSE TBuild/tdesktop/LEGAL artifact/
+          ls -la artifact
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: RealGram-Windows
+          path: artifact
+          retention-days: 30

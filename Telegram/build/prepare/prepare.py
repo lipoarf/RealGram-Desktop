@@ -61,6 +61,7 @@ usedPrefix = os.path.realpath(os.path.join(libsDir, 'local'))
 
 optionsList = [
     'skip-release',
+    'skip-debug',
     'build-stackwalk',
     'qt-asserts',
 ]
@@ -290,6 +291,15 @@ def setVar(key, multilineValue):
         return 'SET "' + key + '=' + singlelineValue + '"';
     return key + '="' + singlelineValue + '"';
 
+# With 'skip-debug' only the Release libraries are built: RealGram's CI makes
+# only Release builds, and a job there has six hours.
+def isDebugOnly(command):
+    return re.search(r'^cmake --(build|install) .*--config Debug\b'
+        + r'|/property:Configuration=Debug '
+        + r'|\bbuilddir-debug$'
+        + r'|\bout/Debug(%FolderPostfix%.*)?$'
+        + r'|\bCFG=debug-static ', command) is not None
+
 def filterByPlatform(commands):
     commands = commands.split('\n')
     result = ''
@@ -318,6 +328,8 @@ def filterByPlatform(commands):
                     inscope = False
                 elif len(scopes) == 1:
                     continue
+            if 'debug' in scopes and 'skip-debug' in options:
+                inscope = False
             if 'asserts' in scopes:
                 inscope = inscope and 'qt-asserts' in options
             skip = inscope if m.group(1) == '!' else not inscope
@@ -329,6 +341,8 @@ def filterByPlatform(commands):
                 dependencies.append(pattern)
             else:
                 command = command.strip()
+                if 'skip-debug' in options and isDebugOnly(command):
+                    continue
                 if len(command) > 0:
                     result = result + command + '\n'
     return [result, dependencies, version]
@@ -720,17 +734,17 @@ stage('openssl3', """
     cd openssl3
 win32:
     perl Configure no-shared no-tests debug-VC-WIN32 /FS
-win64:
+win64_debug:
     perl Configure no-shared no-tests debug-VC-WIN64A /FS
 winarm:
     perl Configure no-shared no-tests debug-VC-WIN64-ARM /FS
-win:
+win_debug:
     jom -j%NUMBER_OF_PROCESSORS% build_libs
     mkdir out.dbg
     move libcrypto.lib out.dbg
     move libssl.lib out.dbg
     move ossl_static.pdb out.dbg
-release:
+win_release_debug:
     move out.dbg\\ossl_static.pdb out.dbg\\ossl_static
     jom clean
     move out.dbg\\ossl_static out.dbg\\ossl_static.pdb
@@ -1727,7 +1741,7 @@ win:
     SET CONFIGURATIONS=-debug
     SET ASSERTS=
 release:
-    SET CONFIGURATIONS=-debug-and-release
+    SET CONFIGURATIONS=""" + ('-release' if 'skip-debug' in options else '-debug-and-release') + """
 win_asserts:
     SET ASSERTS=-force-asserts
 win:
@@ -1900,6 +1914,7 @@ win:
     cd out
     mkdir Debug
     cd Debug
+win_debug:
     cmake ^
         -DOPENSSL_FOUND=1 ^
         -DOPENSSL_INCLUDE_DIR=%OPENSSL_DIR%\\include ^
@@ -1918,7 +1933,7 @@ win:
         -DTD_E2E_ONLY=ON ^
         ../..
     cmake --build . --config Debug
-release:
+win_release:
     cd ..
     mkdir Release
     cd Release
