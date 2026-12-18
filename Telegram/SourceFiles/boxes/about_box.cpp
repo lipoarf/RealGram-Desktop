@@ -35,9 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QClipboard>
 
 // AyuGram includes
-#include "data/data_chat_participant_status.h"
-#include "window/window_session_controller.h"
-#include "window/window_session_controller_link_info.h"
+#include "realgram/realgram_text.h"
 
 
 namespace {
@@ -47,11 +45,11 @@ rpl::producer<TextWithEntities> Text() {
 		lt_gpl_link,
 		rpl::single(tr::link(
 			"GNU GPL",
-			"https://github.com/AyuGram/AyuGramDesktop/blob/dev/LICENSE")),
+			"https://github.com/lipoarf/RealGram-Desktop/blob/dev/LICENSE")),
 		lt_github_link,
 		rpl::single(tr::link(
 			"GitHub",
-			"https://github.com/AyuGram/AyuGramDesktop")),
+			"https://github.com/lipoarf/RealGram-Desktop")),
 		tr::marked);
 }
 
@@ -60,7 +58,7 @@ rpl::producer<TextWithEntities> Text() {
 void AboutBox(
 		not_null<Ui::GenericBox*> box,
 		Window::SessionController *controller) {
-	box->setTitle(rpl::single(u"AyuGram Desktop"_q));
+	box->setTitle(rpl::single(u"RealGram Desktop"_q));
 
 	auto layout = box->verticalLayout();
 
@@ -92,19 +90,13 @@ void AboutBox(
 	};
 
 	addText(Text());
+	addText(rpl::single(tr::marked(RealGram::Text(
+		u"Основано на "_q,
+		u"Based on "_q)).append(tr::link(
+			u"AyuGram Desktop"_q,
+			u"https://github.com/AyuGram/AyuGramDesktop"_q))));
 
 	box->addButton(tr::lng_close(), [=] { box->closeBox(); });
-	if (controller) {
-		const auto weak = base::make_weak(controller);
-		box->addLeftButton(rpl::single(u"@AyuGramReleases"_q), [=] {
-			box->closeBox();
-			if (const auto strong = weak.get()) {
-				strong->showPeerByLink(Window::PeerByLinkInfo{
-					.usernameOrId = u"ayugramreleases"_q,
-				});
-			}
-		});
-	}
 
 	box->setWidth(st::aboutWidth);
 }

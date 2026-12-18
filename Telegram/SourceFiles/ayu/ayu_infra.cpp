@@ -9,7 +9,6 @@
 #include "ayu/data/ayu_database.h"
 #include "ayu/features/translator/ayu_translator.h"
 #include "ayu/ui/ayu_logo.h"
-#include "ayu/utils/rc_manager.h"
 #include "ayu/ayu_lang.h"
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_ui_settings.h"
@@ -53,10 +52,6 @@ void InitWorker() {
 	AyuWorker::initialize();
 }
 
-void InitRCManager() {
-	RCManager::getInstance().start();
-}
-
 void InitTranslator() {
 	Ayu::Translator::TranslateManager::init();
 }
@@ -76,7 +71,6 @@ void init() {
 	InitUiSettings();
 	InitIcon();
 	InitWorker();
-	InitRCManager();
 	InitTranslator();
 }
 

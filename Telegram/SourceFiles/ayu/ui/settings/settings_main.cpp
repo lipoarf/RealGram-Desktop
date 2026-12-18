@@ -4,6 +4,7 @@
 // but be respectful and credit the original author.
 //
 // Copyright @Radolyn, 2026
+#include "realgram/realgram_text.h"
 #include "ayu/ui/settings/settings_main.h"
 
 #include "lang_auto.h"
@@ -72,7 +73,7 @@ void BuildVersionInfo(SectionBuilder &builder) {
 			.widget = object_ptr<Ui::FlatLabel>(
 				ctx.container,
 				rpl::single(
-					u"AyuGram Desktop v"_q
+					u"RealGram Desktop v"_q
 						+ QString::fromLatin1(AppVersionStr)),
 				st::boxTitle),
 			.align = style::al_top,
@@ -103,7 +104,7 @@ void BuildCategories(SectionBuilder &builder) {
 	builder.addSubsectionTitle(tr::ayu_CategoriesHeader());
 
 	builder.addSectionButton({
-		.title = rpl::single(u"AyuGram"_q),
+		.title = rpl::single(u"RealGram"_q),
 		.targetSection = AyuGhost::Id(),
 		.icon = { &st::menuIconGroupReactions },
 	});
@@ -141,50 +142,29 @@ void BuildLinks(SectionBuilder &builder) {
 
 	builder.addSubsectionTitle(tr::ayu_LinksHeader());
 
-	const auto controller = builder.controller();
-
-	builder.addButton({
-		.id = u"ayu/channel"_q,
-		.title = tr::ayu_LinksChannel(),
-		.icon = { &st::menuIconChannel },
-		.label = rpl::single(u"@ayugram"_q),
-		.onClick = [=] {
-			controller->showPeerByLink(Window::PeerByLinkInfo{
-				.usernameOrId = u"ayugram"_q,
-			});
-		},
-	});
-	builder.addButton({
-		.id = u"ayu/chat"_q,
-		.title = tr::ayu_LinksChats(),
-		.icon = { &st::menuIconChats },
-		.label = rpl::single(u"@ayugramchat"_q),
-		.onClick = [=] {
-			controller->showPeerByLink(Window::PeerByLinkInfo{
-				.usernameOrId = u"ayugramchat"_q,
-			});
-		},
-	});
-	builder.addButton({
-		.id = u"ayu/crowdin"_q,
-		.title = tr::ayu_LinksTranslate(),
-		.icon = { &st::menuIconTranslate },
-		.label = rpl::single(u"Crowdin"_q),
-		.onClick = [=] {
-			QDesktopServices::openUrl(
-				QUrl(u"https://translate.ayugram.one"_q));
-		},
-	});
-	builder.addButton({
-		.id = u"ayu/website"_q,
-		.title = tr::ayu_LinksDocumentation(),
-		.icon = { &st::menuIconIpAddress },
-		.label = rpl::single(u"docs.ayugram.one"_q),
-		.onClick = [=] {
-			QDesktopServices::openUrl(
-				QUrl(u"https://docs.ayugram.one"_q));
-		},
-	});
+	const auto addLink = [&](
+			const QString &id,
+			const QString &title,
+			const QString &label,
+			const QString &url) {
+		builder.addButton({
+			.id = id,
+			.title = rpl::single(title),
+			.icon = { &st::menuIconIpAddress },
+			.label = rpl::single(label),
+			.onClick = [=] { QDesktopServices::openUrl(QUrl(url)); },
+		});
+	};
+	addLink(
+		u"realgram/source"_q,
+		RealGram::Text(u"Исходный код"_q, u"Source code"_q),
+		u"GitHub"_q,
+		u"https://github.com/lipoarf/RealGram-Desktop"_q);
+	addLink(
+		u"realgram/ayugram"_q,
+		RealGram::Text(u"Основано на"_q, u"Based on"_q),
+		u"AyuGram Desktop"_q,
+		u"https://github.com/AyuGram/AyuGramDesktop"_q);
 
 	builder.addSkip();
 }

@@ -208,6 +208,10 @@ void AyuLanguage::applyLanguageJson(const QJsonDocument &doc) {
 		auto val = json.value(brokenKey).toString().replace(
 			u"&amp;"_q,
 			u"&"_q);
+		if (brokenKey != u"IconAlternative"_q
+			&& brokenKey != u"SettingsWatermark"_q) {
+			val.replace(u"AyuGram"_q, u"RealGram"_q);
+		}
 
 		if (key.endsWith(u"_Android"_q)) {
 			continue;

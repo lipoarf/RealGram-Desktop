@@ -19,8 +19,11 @@
 #include "inline_bots/bot_attach_web_view.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "realgram/realgram_text.h"
+#include "realgram/realgram_themes_box.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
+#include "ui/layers/generic_box.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/vertical_layout.h"
@@ -52,6 +55,23 @@ bool HasDrawerBots(not_null<Window::SessionController*> controller) {
 		return true;
 	}
 	return false;
+}
+
+void BuildThemes(SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	builder.addButton({
+		.id = u"realgram/themes"_q,
+		.title = rpl::single(RealGram::Text(
+			u"Темы RealGram"_q,
+			u"RealGram Themes"_q)),
+		.icon = { &st::menuIconPalette },
+		.onClick = [=] {
+			controller->show(Box(RealGram::ThemesBox, controller));
+		},
+	});
+	builder.addSkip();
+	builder.addDivider();
+	builder.addSkip();
 }
 
 void BuildAppIcon(SectionBuilder &builder, AyuSectionBuilder &ayu) {
@@ -406,6 +426,7 @@ const auto kMeta = BuildHelper({
 	auto ayu = AyuSectionBuilder(builder);
 
 	builder.addSkip();
+	BuildThemes(builder);
 	BuildAppIcon(builder, ayu);
 	BuildAvatarCorners(builder, ayu);
 	BuildAppearance(builder, ayu);

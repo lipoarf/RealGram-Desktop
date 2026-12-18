@@ -48,7 +48,12 @@ public:
 	[[nodiscard]] std::optional<QColor> get(EmbeddedType type) const;
 
 private:
-	base::flat_map<EmbeddedType, QColor> _data;
+	base::flat_map<EmbeddedType, QColor> _data = {
+		{ EmbeddedType::DayBlue, QColor(0x7b, 0x5c, 0xff) },
+		{ EmbeddedType::Default, QColor(0x7b, 0x5c, 0xff) },
+		{ EmbeddedType::Night, QColor(0x9d, 0x84, 0xff) },
+		{ EmbeddedType::NightGreen, QColor(0x9d, 0x84, 0xff) },
+	};
 
 };
 
