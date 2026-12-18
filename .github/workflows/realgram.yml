@@ -136,10 +136,9 @@ jobs:
         if: always() && steps.ready.outputs.yes != 'true' && steps.build.outcome != 'skipped'
         shell: bash
         run: |
-          # The Rust library is built from the sources in these folders, so they stay until it is done.
+          # The Rust library is built from the sources in these folders, and the program compiles a file of its output.
           SOURCES='tlottie|wallet-engine|tinyasr|tinylid|tmath|tmarkdown|tdesktop_rust'
           if [ "${{ steps.build.outcome }}" = "success" ]; then
-            SOURCES=none
             echo "$LIBS_KEY" > TBuild/Libraries/complete
           fi
           find TBuild/Libraries/ -regextype posix-extended -type f ! -name complete ! -regex ".*/win64/($SOURCES)/.*" ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' ')' -delete || true
