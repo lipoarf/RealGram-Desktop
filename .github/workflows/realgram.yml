@@ -24,6 +24,8 @@ concurrency:
 env:
   SDK: 10.0.26100.0
   TOOLSET: "14.44"
+  # Breakpad's dump_syms is for crash reports, which this build does not have, and needs ATL.
+  SKIP_DUMPSYMS: "1"
 
 jobs:
   libraries:
