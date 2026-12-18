@@ -51,9 +51,20 @@ jobs:
       - &checkout
         uses: actions/checkout@v6
         with:
-          submodules: recursive
           persist-credentials: false
           path: TBuild\tdesktop
+
+      - &submodules
+        name: Submodules
+        shell: bash
+        run: |
+          # Forty repositories: one failed connection must not fail the build.
+          for attempt in 1 2 3 4 5 6; do
+            git -C TBuild/tdesktop submodule update --init --recursive --depth 1 --jobs 4 && exit 0
+            echo "Attempt $attempt failed"
+            sleep $((attempt * 20))
+          done
+          exit 1
 
       - &setup
         name: Cache key
@@ -162,6 +173,7 @@ jobs:
     steps:
       - *directories
       - *checkout
+      - *submodules
       - *setup
       - *space
       - *restore
