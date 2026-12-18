@@ -2097,6 +2097,9 @@ win:
     echo pub use ::tinylid;>> src\\lib.rs
     echo pub use ::tmath_c;>> src\\lib.rs
     echo pub use ::tmarkdown_c;>> src\\lib.rs
+# Pinned versions: serde 1.0.229 is yanked, serde_json below 1.0.157 has
+# RUSTSEC-2026-0649, 0650 and 0659.
+    %THIRDPARTY_DIR%\\msys64\\usr\\bin\\sed.exe -i 's/=1.0.229/=1.0.230/;s/=1.0.151/=1.0.157/' ../wallet-engine/Cargo.toml
     cargo add --path ..\\tlottie --features c-api
     cargo add --path ..\\wallet-engine
     cargo add --path ..\\tinyasr --features c-api

@@ -63,7 +63,28 @@ jobs:
           echo "LIBS_KEY=libraries-release-$KEY" >> "$GITHUB_ENV"
           git config --global user.email "build@example.com"
           git config --global user.name "Build"
-          df -h /c
+
+      - &space
+        name: Free up disk space
+        shell: pwsh
+        run: |
+          $unused = @(
+            'C:\Android'
+            'C:\Program Files (x86)\Android'
+            'C:\hostedtoolcache\windows\go'
+            'C:\hostedtoolcache\windows\Ruby'
+            'C:\hostedtoolcache\windows\PyPy'
+            'C:\hostedtoolcache\windows\CodeQL'
+            'C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk'
+            'C:\Miniconda'
+            'C:\tools\ghc'
+            'C:\ghcup'
+          )
+          foreach ($path in $unused) {
+            if (Test-Path $path) { cmd /c rmdir /s /q $path }
+          }
+          Get-PSDrive -PSProvider FileSystem | ForEach-Object { "$($_.Name): $([int]($_.Free / 1GB)) GB free" }
+          exit 0
 
       - &restore
         name: Restore the libraries
@@ -100,12 +121,17 @@ jobs:
         continue-on-error: true
         run: TBuild\tdesktop\Telegram\build\prepare\win.bat skip-debug silent
 
-      - name: Keep what the program needs
-        if: steps.build.outcome == 'success'
+      - name: Keep what is needed later
+        if: always() && steps.ready.outputs.yes != 'true' && steps.build.outcome != 'skipped'
         shell: bash
         run: |
-          find TBuild/Libraries/ '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' ')' -type f ')' -o -empty ')' -delete || true
-          echo "$LIBS_KEY" > TBuild/Libraries/complete
+          # The Rust library is built from the sources in these folders, so they stay until it is done.
+          SOURCES='tlottie|wallet-engine|tinyasr|tinylid|tmath|tmarkdown|tdesktop_rust'
+          if [ "${{ steps.build.outcome }}" = "success" ]; then
+            SOURCES=none
+            echo "$LIBS_KEY" > TBuild/Libraries/complete
+          fi
+          find TBuild/Libraries/ -regextype posix-extended -type f ! -name complete ! -regex ".*/win64/($SOURCES)/.*" ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' ')' -delete || true
           du -sh TBuild/Libraries/ TBuild/ThirdParty/
 
       - name: Save the libraries
@@ -137,6 +163,7 @@ jobs:
       - *directories
       - *checkout
       - *setup
+      - *space
       - *restore
       - *msvc
 
