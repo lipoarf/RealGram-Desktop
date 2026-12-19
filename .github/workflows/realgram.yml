@@ -248,20 +248,33 @@ jobs:
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
+      - name: Build RealGram's own files
+        id: own
+        shell: bash
+        run: |
+          # First, so that a mistake in them shows in minutes and not after the thousands of other files.
+          cd TBuild/tdesktop/out
+          ninja -f build-Release.ninja -t targets all | tr -d '\r' \
+            | grep -E 'Telegram\.dir.*[\\/](realgram[\\/].*|history_widget|history_inner_widget|history_view_context_menu|window_main_menu|window_peer_menu|main_session|settings_main)\.cpp\.obj: ' \
+            | sed -E 's/: [^:]*$//' > own.txt
+          cat own.txt
+          test -s own.txt
+          tr '\n' '\0' < own.txt | xargs -0 ninja -f build-Release.ninja -k 0
+
       - name: Build
         id: build
         run: cmake --build TBuild\tdesktop\out --config Release --target Telegram --parallel -- -k 0
 
       - name: Note what was built
-        if: always() && steps.build.outcome != 'skipped'
+        if: always() && steps.own.outcome != 'skipped'
         shell: bash
         run: |
           cd TBuild/tdesktop
-          python Telegram/build/realgram/unchanged.py save ${{ steps.build.outcome }}
+          python Telegram/build/realgram/unchanged.py save ${{ steps.build.outcome == 'success' && 'success' || 'failure' }}
           du -sh out
 
       - name: Save the build
-        if: always() && steps.build.outcome != 'skipped'
+        if: always() && steps.own.outcome != 'skipped'
         uses: actions/cache/save@v5
         with:
           path: TBuild\tdesktop\out
