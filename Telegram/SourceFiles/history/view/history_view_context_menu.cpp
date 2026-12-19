@@ -130,6 +130,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 #include "ayu/features/forward/ayu_forward.h"
 #include "ayu/ui/context_menu/context_menu.h"
+#include "realgram/ai/ai_panel.h"
 
 
 namespace HistoryView {
@@ -1400,6 +1401,7 @@ void AddMessageActions(
 		const auto context = request.view
 			? request.view->context()
 			: Context::History;
+		RealGram::Ai::AddMessageActions(menu, request.item);
 		AyuUi::AddHistoryAction(menu, request.item);
 		AyuUi::AddHideMessageAction(menu, request.item);
 		AyuUi::AddUserMessagesAction(menu, request.item);

@@ -90,6 +90,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 #include "ayu/ui/settings/settings_main.h"
 #include "ayu/utils/telegram_helpers.h"
+#include "realgram/ai/ai_panel.h"
+#include "realgram/realgram_text.h"
 #include "boxes/abstract_box.h"
 #include "lang_auto.h"
 #include "styles/style_ayu_icons.h"
@@ -897,6 +899,12 @@ void MainMenu::setupMenu() {
 			_controller->session().supportTemplates().reload();
 		});
 	}
+	addAction(
+		rpl::single(RealGram::Text(u"ИИ RealGram"_q, u"RealGram AI"_q)),
+		{ &st::menuIconBot }
+	)->setClickedCallback([=] {
+		RealGram::Ai::ShowAssistant(&controller->session());
+	});
 	addAction(
 		tr::lng_menu_settings(),
 		{ &st::menuIconSettings }

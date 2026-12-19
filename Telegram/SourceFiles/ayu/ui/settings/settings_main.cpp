@@ -4,6 +4,7 @@
 // but be respectful and credit the original author.
 //
 // Copyright @Radolyn, 2026
+#include "realgram/realgram_ai_settings.h"
 #include "realgram/realgram_text.h"
 #include "ayu/ui/settings/settings_main.h"
 
@@ -107,6 +108,11 @@ void BuildCategories(SectionBuilder &builder) {
 		.title = rpl::single(u"RealGram"_q),
 		.targetSection = AyuGhost::Id(),
 		.icon = { &st::menuIconGroupReactions },
+	});
+	builder.addSectionButton({
+		.title = rpl::single(RealGram::Text(u"ИИ"_q, u"AI"_q)),
+		.targetSection = RealGramAi::Id(),
+		.icon = { &st::menuIconBot },
 	});
 	builder.addSectionButton({
 		.title = tr::ayu_CategoryFilters(),

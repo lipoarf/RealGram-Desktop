@@ -151,6 +151,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ui/context_menu/context_menu.h"
 #include "ayu/utils/qt_key_modifiers_extended.h"
 #include "ayu/utils/telegram_helpers.h"
+#include "realgram/ai/ai_panel.h"
 #include "styles/style_ayu_icons.h"
 
 
@@ -2006,6 +2007,7 @@ void Filler::fillSearchResultMenuActions() {
 
 void Filler::fillHistoryActions() {
 	addToggleMuteSubmenu(true);
+	RealGram::Ai::AddChatActions(_peer, _addAction);
 	AyuUi::AddAyuGramActions(_peer, _thread, _controller, _addAction);
 	addCreateTopic();
 	addInfo();
@@ -2035,6 +2037,7 @@ void Filler::fillHistoryActions() {
 
 void Filler::fillProfileActions() {
 	addTTLSubmenu(true);
+	RealGram::Ai::AddChatActions(_peer, _addAction);
 	addSupportInfo();
 	addNewContact();
 	addShareContact();

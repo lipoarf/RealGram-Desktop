@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "api/api_blocked_peers.h"
 #include "ayu/ayu_settings.h"
+#include "realgram/realgram_session.h"
 
 
 namespace Main {
@@ -326,6 +327,7 @@ Session::Session(
 	}, _lifetime);
 
 	InitializeBlockedPeers(this);
+	crl::on_main(this, [=] { RealGram::StartSession(this); });
 }
 
 void Session::appConfigRefreshed() {

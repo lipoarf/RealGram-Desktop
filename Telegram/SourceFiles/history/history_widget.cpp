@@ -237,6 +237,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/features/forward/ayu_forward.h"
 #include "ayu/features/message_shot/message_shot.h"
 #include "ayu/utils/telegram_helpers.h"
+#include "realgram/ai/ai_agent.h"
+#include "realgram/ai/ai_panel.h"
+#include "realgram/realgram_text.h"
 #include "boxes/abstract_box.h"
 
 
@@ -313,6 +316,9 @@ HistoryWidget::HistoryWidget(
 , _aiButton(Ui::CreateChild<HistoryView::Controls::ComposeAiButton>(
 	this,
 	st::historyAiComposeButton))
+, _suggestReply(Ui::CreateChild<HistoryView::Controls::ComposeAiButton>(
+	this,
+	st::historyAttach))
 , _sendAsFile(Ui::CreateChild<Ui::IconButton>(
 	this,
 	st::historySendAsFileButton))
@@ -637,6 +643,7 @@ HistoryWidget::HistoryWidget(
 
 	setupFastButtonMode();
 	initAiButton();
+	initSuggestReply();
 	initSendAsFileButton();
 	initExpandButton();
 	initDiscardRichDraftButton();
@@ -1620,6 +1627,74 @@ void HistoryWidget::initVoiceRecordBar() {
 	}, _recordingStateLifetime);
 
 	_voiceRecordBar->hideFast();
+}
+
+void HistoryWidget::initSuggestReply() {
+	_suggestReply->hide();
+	_suggestReply->setAccessibleName(RealGram::Text(
+		u"Предложить ответ"_q,
+		u"Suggest a Reply"_q));
+	_suggestReply->setClickedCallback([=] { suggestReply(); });
+
+	RealGram::Ai::SuggestRequests(
+	) | rpl::filter([=](const RealGram::Ai::SuggestRequest &request) {
+		return (_peer == request.chat);
+	}) | rpl::on_next([=](const RealGram::Ai::SuggestRequest &request) {
+		suggestReply(request.answerTo);
+	}, lifetime());
+}
+
+void HistoryWidget::suggestReply(MsgId answerTo) {
+	if (!_history || !_canSendTexts || _editMsgId) {
+		return;
+	}
+	const auto history = _history;
+	const auto write = [=](const QString &text) {
+		// What the user typed meanwhile stays.
+		if (_history != history
+			|| _editMsgId
+			|| text.isEmpty()
+			|| _field->getLastText() != _aiSuggestedText) {
+			return;
+		}
+		setFieldText({ text, {} }, TextUpdateEvent::SaveDraft);
+		_aiSuggestedText = _field->getLastText();
+	};
+	_aiSuggestedText = _field->getLastText();
+	controller()->showToast(RealGram::Text(
+		u"ИИ пишет ответ…"_q,
+		u"The AI is writing a reply…"_q));
+	_aiSuggestion = std::make_unique<RealGram::Ai::Suggestion>(
+		history->peer,
+		answerTo,
+		write,
+		[=](RealGram::Ai::Answer answer) {
+			if (answer.error.isEmpty()) {
+				write(answer.turn.content);
+			} else {
+				controller()->showToast(answer.error);
+			}
+		});
+}
+
+void HistoryWidget::updateSuggestReplyVisibility() {
+	if (!_history) {
+		_suggestReply->hide();
+		return;
+	}
+	const auto shown = _canSendTexts
+		&& !_editMsgId
+		&& _send->isVisible()
+		&& _field->isVisible()
+		&& !_voiceRecordBar->isActive()
+		&& !hasSendableContent()
+		&& RealGram::Ai::CanSuggestReply(_peer);
+	if (_suggestReply->isHidden() != shown) {
+		return;
+	}
+	_suggestReply->setVisible(shown);
+	updateFieldSize();
+	moveFieldControls();
 }
 
 void HistoryWidget::initAiButton() {
@@ -7851,6 +7926,7 @@ bool HistoryWidget::textExceedsMaxSize() const {
 }
 
 void HistoryWidget::updateAiButtonVisibility() {
+	updateSuggestReplyVisibility();
 	const auto hidden = !hasEnoughLinesForAi()
 		|| !_send->isVisible()
 		|| !_field->isVisible();
@@ -8065,6 +8141,10 @@ void HistoryWidget::moveFieldControls() {
 		_scheduled->moveToRight(right, buttonsBottom);
 		right += _scheduled->width();
 	}
+	if (!_suggestReply->isHidden()) {
+		_suggestReply->moveToRight(right, buttonsBottom);
+		right += _suggestReply->width();
+	}
 	if (_ttlInfo) {
 		_ttlInfo->move(width() - right - _ttlInfo->width(), buttonsBottom);
 	}
@@ -8140,6 +8220,9 @@ void HistoryWidget::updateFieldSize() {
 	}
 	if (_scheduled && !_scheduled->isHidden()) {
 		fieldWidth -= _scheduled->width();
+	}
+	if (!_suggestReply->isHidden()) {
+		fieldWidth -= _suggestReply->width();
 	}
 	if (_ttlInfo
 		&& _ttlInfo->isVisible()

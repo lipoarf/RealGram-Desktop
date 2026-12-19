@@ -150,6 +150,10 @@ using AiTooltipManager = ComposeTooltipManager;
 struct VoiceToSend;
 } // namespace HistoryView::Controls
 
+namespace RealGram::Ai {
+class Suggestion;
+} // namespace RealGram::Ai
+
 class BotKeyboard;
 class HistoryInner;
 
@@ -578,6 +582,9 @@ private:
 	void moveFieldControls();
 	void updateFieldSize();
 	void initAiButton();
+	void initSuggestReply();
+	void suggestReply(MsgId answerTo = 0);
+	void updateSuggestReplyVisibility();
 	void updateAiButtonVisibility();
 	void updateAiButtonGeometry();
 	void showAiComposeBox();
@@ -950,6 +957,9 @@ private:
 	rpl::event_stream<bool> _sendLockBadge;
 	base::Timer _slowmodeLabelTimer;
 	HistoryView::Controls::ComposeAiButton * const _aiButton = nullptr;
+	HistoryView::Controls::ComposeAiButton * const _suggestReply = nullptr;
+	std::unique_ptr<RealGram::Ai::Suggestion> _aiSuggestion;
+	QString _aiSuggestedText;
 	Ui::IconButton * const _sendAsFile = nullptr;
 	Ui::IconButton * const _expand = nullptr;
 	Ui::IconButton * const _discardRichDraft = nullptr;

@@ -149,10 +149,47 @@ set(ayugram_files
         ayu/ayu_settings.h
         ayu/ayu_lang.cpp
         ayu/ayu_lang.h
+        realgram/ai/ai_actions.cpp
+        realgram/ai/ai_actions.h
+        realgram/ai/ai_agent.cpp
+        realgram/ai/ai_agent.h
+        realgram/ai/ai_agent_tools.cpp
+        realgram/ai/ai_auto_reply.cpp
+        realgram/ai/ai_auto_reply.h
+        realgram/ai/ai_autopilot.cpp
+        realgram/ai/ai_autopilot.h
+        realgram/ai/ai_chat.cpp
+        realgram/ai/ai_chat.h
+        realgram/ai/ai_client.cpp
+        realgram/ai/ai_client.h
+        realgram/ai/ai_config.cpp
+        realgram/ai/ai_config.h
+        realgram/ai/ai_memory.cpp
+        realgram/ai/ai_memory.h
+        realgram/ai/ai_messages.cpp
+        realgram/ai/ai_messages.h
+        realgram/ai/ai_panel.cpp
+        realgram/ai/ai_panel.h
+        realgram/ai/ai_style.cpp
+        realgram/ai/ai_style.h
+        realgram/ai/ai_text.cpp
+        realgram/ai/ai_text.h
+        realgram/realgram_ai_settings.cpp
+        realgram/realgram_ai_settings.h
+        realgram/realgram_autopilot_box.cpp
+        realgram/realgram_autopilot_box.h
+        realgram/realgram_edit_box.cpp
+        realgram/realgram_edit_box.h
+        realgram/realgram_session.cpp
+        realgram/realgram_session.h
+        realgram/realgram_storage.cpp
+        realgram/realgram_storage.h
         realgram/realgram_text.cpp
         realgram/realgram_text.h
         realgram/realgram_themes_box.cpp
         realgram/realgram_themes_box.h
+        realgram/realgram_updates.cpp
+        realgram/realgram_updates.h
         ayu/ayu_infra.cpp
         ayu/ayu_infra.h
         ayu/utils/ayu_mapper.cpp
