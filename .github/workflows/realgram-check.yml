@@ -1,0 +1,59 @@
+name: Check RealGram.exe
+
+# Starts a finished build on a clean Windows and reports whether its window opens and what it says.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Number of the run that built RealGram.exe"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: RealGram-Windows
+          path: app
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Start it
+        shell: powershell
+        run: |
+          Get-ChildItem app | Format-Table Name, Length
+          (Get-Item app\RealGram.exe).VersionInfo | Format-List ProductName, FileDescription, CompanyName, FileVersion
+          "SHA256 $((Get-FileHash app\RealGram.exe).Hash)"
+          $process = Start-Process -FilePath app\RealGram.exe -WorkingDirectory app -PassThru
+          $failed = $false
+          foreach ($i in 1..12) {
+            Start-Sleep 5
+            $process.Refresh()
+            if ($process.HasExited) { "Exited with code $($process.ExitCode)"; $failed = $true; break }
+            "$($i * 5) s: window '$($process.MainWindowTitle)', responding $($process.Responding), $([int]($process.WorkingSet64 / 1MB)) MB"
+          }
+          if (-not $failed) {
+            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+            $byProcess = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+            $windows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $byProcess)
+            "Windows: $($windows.Count)"
+            foreach ($window in $windows) {
+              "- '$($window.Current.Name)' $($window.Current.BoundingRectangle)"
+              $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+                ForEach-Object { if ($_.Current.Name) { "    $($_.Current.ControlType.ProgrammaticName): $($_.Current.Name)" } }
+            }
+            if ($windows.Count -eq 0) { $failed = $true }
+          }
+          "Files next to the program and in the profile:"
+          Get-ChildItem app, "$env:APPDATA\RealGram*" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          Get-ChildItem app, "$env:APPDATA\RealGram*" -Recurse -Filter log.txt -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 60 }
+          if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+          if ($failed) { exit 1 }
+          exit 0
