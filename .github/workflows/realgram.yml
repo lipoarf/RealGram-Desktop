@@ -13,6 +13,10 @@ on:
         description: "Only the libraries, without the program"
         type: boolean
         default: false
+      from_scratch:
+        description: "Compile everything, also what did not change"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -210,6 +214,23 @@ jobs:
       - *restore
       - *msvc
 
+      - name: Key of the earlier build
+        shell: bash
+        run: |
+          # Objects of another compiler or of other libraries are of no use.
+          echo "OUT_KEY=out-${VCToolsVersion%\\}-${LIBS_KEY##*-}" | tr -d '\r' >> "$GITHUB_ENV"
+
+      - name: Restore the earlier build
+        if: ${{ !inputs.from_scratch }}
+        uses: actions/cache/restore@v5
+        with:
+          path: TBuild\tdesktop\out
+          key: ${{ env.OUT_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ env.OUT_KEY }}-
+
+      - name: Find what changed
+        run: cd TBuild\tdesktop && python Telegram\build\realgram\unchanged.py mark
+
       - name: Configure
         env:
           API_ID: ${{ secrets.TG_API_ID }}
@@ -228,7 +249,23 @@ jobs:
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
       - name: Build
+        id: build
         run: cmake --build TBuild\tdesktop\out --config Release --target Telegram --parallel -- -k 0
+
+      - name: Note what was built
+        if: always() && steps.build.outcome != 'skipped'
+        shell: bash
+        run: |
+          cd TBuild/tdesktop
+          python Telegram/build/realgram/unchanged.py save ${{ steps.build.outcome }}
+          du -sh out
+
+      - name: Save the build
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v5
+        with:
+          path: TBuild\tdesktop\out
+          key: ${{ env.OUT_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Collect
         shell: bash
