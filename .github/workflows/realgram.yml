@@ -236,7 +236,11 @@ jobs:
           mkdir artifact
           cp TBuild/tdesktop/out/Release/RealGram.exe artifact/
           cp TBuild/tdesktop/LICENSE TBuild/tdesktop/LEGAL artifact/
-          ls -la artifact
+          # Message widgets run in a program of their own, which RealGram looks for in this folder.
+          mkdir -p artifact/modules/x64/d3d
+          cp TBuild/tdesktop/out/Release/modules/x64/TelegramWidgetHelper.exe artifact/modules/x64/
+          cp TBuild/tdesktop/out/Release/modules/x64/d3d/d3dcompiler_47.dll artifact/modules/x64/d3d/
+          ls -laR artifact
 
       - uses: actions/upload-artifact@v6
         with:
