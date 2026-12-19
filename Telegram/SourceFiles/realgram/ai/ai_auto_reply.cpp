@@ -441,7 +441,7 @@ Style AutoReply::style(
 	if (due) {
 		state.styleRequestedAt = now;
 		const auto query = SearchQuery{
-			.from = _session->user(),
+			.from = _session->user().get(),
 			.limit = kStyleSamples,
 		};
 		SearchChat(chat, query, crl::guard(this, [=](Messages own) {

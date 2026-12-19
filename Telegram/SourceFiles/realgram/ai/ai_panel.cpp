@@ -387,7 +387,7 @@ void AddMessageActions(not_null<Ui::PopupMenu*> menu, HistoryItem *item) {
 	const auto answerTo = item->out() ? MsgId() : item->id;
 
 	auto submenu = std::make_unique<Ui::PopupMenu>(
-		menu,
+		menu.get(),
 		st::popupMenuWithIcons);
 	const auto add = [&](
 			const QString &title,

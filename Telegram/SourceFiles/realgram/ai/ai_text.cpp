@@ -176,7 +176,7 @@ const auto kMe = u"ME"_q;
 } // namespace
 
 Labels::Labels(not_null<PeerData*> chat, const Messages &messages) {
-	const auto self = chat->session().user();
+	const auto self = not_null<PeerData*>(chat->session().user().get());
 	auto order = std::vector<not_null<PeerData*>>();
 	auto counts = base::flat_map<QString, int>();
 	const auto title = [&](not_null<PeerData*> peer) {

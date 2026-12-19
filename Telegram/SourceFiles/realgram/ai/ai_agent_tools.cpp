@@ -520,7 +520,7 @@ void Agent::searchChat(const QJsonObject &arguments, Done done) {
 		.limit = LimitArgument(arguments, u"limit"_q, 50, 500),
 	};
 	if (BoolArgument(arguments, u"from_me"_q)) {
-		query.from = _session->user();
+		query.from = _session->user().get();
 	}
 	if (query.words.isEmpty()
 		&& !query.from

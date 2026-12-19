@@ -538,13 +538,13 @@ void SearchEverywhere(
 
 Messages DeletedMessages(not_null<PeerData*> chat, int limit) {
 	const auto session = &chat->session();
-	const auto self = session->user();
+	const auto self = static_cast<PeerData*>(session->user().get());
 	const auto author = [&](ID bare) -> PeerData* {
 		const auto &owner = session->data();
 		if (BareId(bare) == session->userId().bare) {
 			return self;
 		} else if (chat->isUser() || chat->isBroadcast()) {
-			return chat;
+			return chat.get();
 		} else if (const auto user = owner.userLoaded(UserId(BareId(bare)))) {
 			return user;
 		}
