@@ -675,7 +675,7 @@ void AutoReply::sendParts(
 		return;
 	}
 	const auto part = parts.front();
-	parts.erase(begin(parts));
+	parts.erase(parts.begin());
 	Memory::RecordAutoReply(_session, chat->id, part.text);
 	SendText(chat, part.text, part.replyTo);
 	const auto typing = parts.empty()

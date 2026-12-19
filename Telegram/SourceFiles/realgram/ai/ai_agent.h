@@ -75,8 +75,8 @@ private:
 	void dropUnansweredCalls();
 	void say(const QString &russian, const QString &english);
 
-	template <typename Callback>
-	[[nodiscard]] auto guarded(Callback &&callback);
+	// False once the agent is gone or went on to something else.
+	[[nodiscard]] Fn<bool()> alive();
 
 	const not_null<Main::Session*> _session;
 	PeerData * const _focus = nullptr;
