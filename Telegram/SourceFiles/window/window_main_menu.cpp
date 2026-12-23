@@ -91,6 +91,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ui/settings/settings_main.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "realgram/ai/ai_panel.h"
+#include "realgram/islands/islands.h"
+#include "realgram/islands/islands_frame.h"
 #include "realgram/realgram_text.h"
 #include "boxes/abstract_box.h"
 #include "lang_auto.h"
@@ -360,7 +362,9 @@ MainMenu::MainMenu(
 , _telegram(
 	Ui::CreateChild<Ui::FlatLabel>(_footer.get(), st::mainMenuTelegramLabel))
 , _version(AddVersionLabel(_footer)) {
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	setAttribute(
+		Qt::WA_OpaquePaintEvent,
+		!RealGram::Islands::Enabled());
 
 	setupUserpicButton();
 	setupAccountsToggle();
@@ -400,6 +404,18 @@ MainMenu::MainMenu(
 	}, _inner->lifetime());
 
 	parentResized();
+	if (RealGram::Islands::Enabled()) {
+		const auto margin = style::ConvertScale(6);
+		for (const auto child : _menu->findChildren<QWidget*>()) {
+			if (const auto button = dynamic_cast<Ui::SettingsButton*>(child)) {
+				RealGram::Islands::RoundHighlight(
+					button,
+					st::mainMenuBg,
+					QMargins(margin, 0, margin, 0),
+					style::ConvertScale(12));
+			}
+		}
+	}
 
 	_telegram->setMarkedText(tr::link(
 		u"RealGram Desktop"_q,
@@ -469,8 +485,15 @@ MainMenu::MainMenu(
 			snowRaw->paintRequest(
 			) | rpl::on_next([=](const QRect &r) {
 				auto p = Painter(snowRaw);
-				p.fillRect(r, st::mainMenuBg);
-				drawName(p);
+				if (const auto radius = RealGram::Islands::Radius()) {
+					// The menu itself has painted all but the snow.
+					p.setClipPath(RealGram::Islands::Rounded(
+						QRectF(snowRaw->rect()).adjusted(0, 0, 0, 3 * radius),
+						radius));
+				} else {
+					p.fillRect(r, st::mainMenuBg);
+					drawName(p);
+				}
 				snow->paint(p, snowRaw->rect());
 			}, snowRaw->lifetime());
 			widthValue(
@@ -686,7 +709,13 @@ void MainMenu::setupSetEmojiStatus() {
 }
 
 void MainMenu::parentResized() {
-	resize(st::mainMenuWidth, parentWidget()->height());
+	const auto gap = RealGram::Islands::Gap();
+	const auto top = RealGram::Islands::TopGap();
+	setGeometry(
+		gap,
+		top,
+		st::mainMenuWidth,
+		parentWidget()->height() - top - gap);
 }
 
 void MainMenu::showFinished() {
@@ -1009,8 +1038,13 @@ void MainMenu::updateControlsGeometry() {
 		st::mainMenuCoverHeight - st::mainMenuCoverNameTop);
 	// Allow cover shadow over the scrolled content.
 	const auto top = st::mainMenuCoverHeight - st::lineWidth;
-	_scroll->setGeometry(0, top, width(), height() - top);
+	_scroll->setGeometry(0, top, width(), height() - top - bottomSkip());
 	updateInnerControlsGeometry();
+}
+
+int MainMenu::bottomSkip() const {
+	// The buttons of the menu know nothing about its round corners.
+	return RealGram::Islands::Radius() * 2 / 3;
 }
 
 void MainMenu::updateInnerControlsGeometry() {
@@ -1018,7 +1052,10 @@ void MainMenu::updateInnerControlsGeometry() {
 		+ _shadow->height()
 		+ st::mainMenuSkip
 		+ _menu->height();
-	const auto available = height() - st::mainMenuCoverHeight - contentHeight;
+	const auto available = height()
+		- bottomSkip()
+		- st::mainMenuCoverHeight
+		- contentHeight;
 	const auto footerHeight = std::max(
 		available,
 		st::mainMenuFooterHeightMin);
@@ -1075,7 +1112,11 @@ void MainMenu::paintEvent(QPaintEvent *e) {
 	const auto clip = e->rect();
 	const auto cover = QRect(0, 0, width(), st::mainMenuCoverHeight);
 
-	p.fillRect(clip, st::mainMenuBg);
+	if (RealGram::Islands::Enabled()) {
+		RealGram::Islands::FillPanel(p, rect(), st::mainMenuBg);
+	} else {
+		p.fillRect(clip, st::mainMenuBg);
+	}
 	if (cover.intersects(clip)) {
 		drawName(p);
 	}

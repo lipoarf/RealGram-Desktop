@@ -29,10 +29,14 @@ get_filename_component(src_loc SourceFiles REALPATH)
 
 # RealGram: some files of lib_ui are different here, see the note in sections_gap.h.
 get_target_property(realgram_lib_ui_sources lib_ui SOURCES)
+list(FILTER realgram_lib_ui_sources EXCLUDE REGEX "/ui/layers/layer_widget\\.cpp$")
 list(FILTER realgram_lib_ui_sources EXCLUDE REGEX "/ui/widgets/box_content_divider\\.cpp$")
 list(FILTER realgram_lib_ui_sources EXCLUDE REGEX "/ui/wrap/vertical_blocks\\.cpp$")
 list(APPEND realgram_lib_ui_sources
     ${src_loc}/realgram/lib_ui/box_content_divider.cpp
+    ${src_loc}/realgram/lib_ui/floating_menu.cpp
+    ${src_loc}/realgram/lib_ui/floating_menu.h
+    ${src_loc}/realgram/lib_ui/layer_widget.cpp
     ${src_loc}/realgram/lib_ui/sections_gap.cpp
     ${src_loc}/realgram/lib_ui/sections_gap.h
     ${src_loc}/realgram/lib_ui/vertical_blocks.cpp

@@ -6,6 +6,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 */
 #include "realgram/islands/islands.h"
 
+#include "realgram/lib_ui/floating_menu.h"
 #include "realgram/lib_ui/sections_gap.h"
 #include "realgram/realgram_storage.h"
 #include "ui/effects/ripple_animation.h"
@@ -179,6 +180,7 @@ void TuneStyles() {
 		Scaled(22),
 		Scaled(kSectionReach + 11)));
 	SetSectionsRounding(Scaled(kSectionRadius), Scaled(kSectionReach));
+	SetMenuFloats(true);
 }
 
 } // namespace
