@@ -41,6 +41,9 @@ void Start();
 // What is behind the panels, the window's title has the same colour.
 void FillBase(QPainter &p, const QRect &rect);
 void PaintShadow(QPainter &p, const QRect &panel);
+
+// The upper end of a section at the bottom of what is over it.
+void PaintSectionTop(QPainter &p, const QRect &above, const QBrush &section);
 [[nodiscard]] QColor BorderColor();
 
 // A panel that has nothing but its own background to make round, like a list

@@ -70,6 +70,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lottie/lottie_multi_player.h"
 #include "main/main_session.h"
 #include "mainwindow.h"
+#include "realgram/islands/islands.h"
 #include "media/stories/media_stories_post.h"
 #include "menu/menu_mute.h"
 #include "settings/sections/settings_premium.h"
@@ -3197,6 +3198,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
 			p.drawImage(x, y, _cachedGradient);
 		}
 	}
+	RealGram::Islands::PaintSectionTop(p, rect(), st::windowBg);
 	if (_patternEmoji && _patternEmoji->ready()) {
 		paintAnimatedPattern(p, clipBounds, geometry);
 	}

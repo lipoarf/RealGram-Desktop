@@ -326,7 +326,8 @@ void LayerStackWidget::BackgroundWidget::paintEvent(QPaintEvent *e) {
 			p.setOpacity(overSpecialOpacity);
 			p.fillRect(specialLayerBox, st::layerBg);
 		}
-		if (_layerCache.isNull()) {
+		// RealGram: a layer over the whole window has no place for a shadow.
+		if (_layerCache.isNull() && !layerBox.contains(rect())) {
 			p.setOpacity(layerOpacity);
 			Ui::Shadow::paint(p, layerBox, width(), st::boxRoundShadow);
 		}

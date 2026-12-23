@@ -36,7 +36,7 @@ constexpr auto kInnerRadius = 22;
 constexpr auto kRowSkipX = 5;
 constexpr auto kRowSkipY = 1;
 constexpr auto kRowRadius = 14;
-constexpr auto kShadowSteps = 6;
+constexpr auto kShadowSteps = 4;
 constexpr auto kSectionRadius = 12;
 constexpr auto kSectionReach = 9;
 constexpr auto kSectionsGap = 26;
@@ -281,8 +281,10 @@ void PaintShadow(QPainter &p, const QRect &panel) {
 		return;
 	}
 	auto hq = PainterHighQualityEnabler(p);
-	const auto step = Gap() / double(kShadowSteps + 1);
-	auto color = QColor(0, 0, 0, Dark() ? 14 : 5);
+	// It ends where the window's title begins and in the middle between two
+	// panels, so it never meets anything.
+	const auto step = TopGap() / double(kShadowSteps);
+	auto color = QColor(0, 0, 0, Dark() ? 13 : 5);
 	p.setPen(Qt::NoPen);
 	p.setBrush(color);
 	for (auto i = 1; i <= kShadowSteps; ++i) {
@@ -291,6 +293,33 @@ void PaintShadow(QPainter &p, const QRect &panel) {
 			QRectF(panel).adjusted(-grow, -grow, grow, grow),
 			Radius() + grow));
 	}
+}
+
+void PaintSectionTop(
+		QPainter &p,
+		const QRect &above,
+		const QBrush &section) {
+	if (!Started) {
+		return;
+	}
+	const auto radius = Scaled(kSectionRadius);
+	const auto reach = Scaled(kSectionReach);
+	p.save();
+	{
+		auto hq = PainterHighQualityEnabler(p);
+		p.setClipRect(above, Qt::IntersectClip);
+		p.setPen(Qt::NoPen);
+		p.setBrush(section);
+		p.drawRoundedRect(
+			QRectF(
+				above.x(),
+				above.y() + above.height() - reach,
+				above.width(),
+				4. * radius),
+			radius,
+			radius);
+	}
+	p.restore();
 }
 
 QColor BorderColor() {

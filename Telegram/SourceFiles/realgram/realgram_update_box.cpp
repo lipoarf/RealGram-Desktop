@@ -181,8 +181,24 @@ void AddLogoHero(
 		glow.setColorAt(0., color);
 		color.setAlphaF(0.);
 		glow.setColorAt(1., color);
-		p.fillRect(hero->rect(), glow);
 		const auto ratio = hero->devicePixelRatioF();
+		{
+			// There is less place under the emblem than the glow takes.
+			auto light = QImage(
+				(QSizeF(hero->size()) * ratio).toSize(),
+				QImage::Format_ARGB32_Premultiplied);
+			light.setDevicePixelRatio(ratio);
+			light.fill(Qt::transparent);
+			auto q = QPainter(&light);
+			q.fillRect(hero->rect(), glow);
+			auto fade = QLinearGradient(0., center.y(), 0., hero->height());
+			fade.setColorAt(0., Qt::black);
+			fade.setColorAt(1., Qt::transparent);
+			q.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+			q.fillRect(hero->rect(), fade);
+			q.end();
+			p.drawImage(0, 0, light);
+		}
 		auto image = Window::LogoNoMargin().scaled(
 			(QSizeF(logo, logo) * ratio).toSize(),
 			Qt::KeepAspectRatio,

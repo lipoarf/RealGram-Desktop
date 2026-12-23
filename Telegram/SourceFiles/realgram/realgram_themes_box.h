@@ -16,6 +16,9 @@ class SessionController;
 
 namespace RealGram {
 
+// By its place in the box, day or night as it is now.
+void ApplyTheme(not_null<Window::SessionController*> controller, int index);
+
 void ThemesBox(
 	not_null<Ui::GenericBox*> box,
 	not_null<Window::SessionController*> controller);

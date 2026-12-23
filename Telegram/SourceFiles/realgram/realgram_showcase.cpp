@@ -22,6 +22,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "main/main_session_settings.h"
 #include "mainwindow.h"
 #include "realgram/realgram_recap.h"
+#include "realgram/realgram_themes_box.h"
 #include "ui/ui_utility.h"
 #include "window/themes/window_theme.h"
 #include "window/window_controller.h"
@@ -191,6 +192,8 @@ not_null<History*> Show::chat(int index) const {
 void Show::start() {
 	Core::App().settings().setDesktopNotify(false);
 	Core::App().settings().setSoundNotify(false);
+	Core::App().settings().setSystemDarkModeEnabled(false);
+	Core::App().settings().setThirdSectionInfoEnabled(false);
 	Core::App().domain().active().createSession(
 		MakeUser(kSelfId, u"Моё Имя"_q, true));
 
@@ -205,9 +208,18 @@ void Show::start() {
 			ShowAtTheEndMsgId);
 	};
 	const auto look = [=](const QString &theme) {
-		_steps.push_back([=] { resize(1240, 800); });
+		_steps.push_back([=] { resize(1100, 760); });
 		_steps.push_back([=] { take(theme + u"-chat"_q); open(1); });
-		_steps.push_back([=] { take(theme + u"-reply"_q); open(0); });
+		_steps.push_back([=] {
+			take(theme + u"-reply"_q);
+			open(0);
+			controller()->searchInChat(chat(0));
+		});
+		_steps.push_back([=] {
+			take(theme + u"-search"_q);
+			open(2);
+			open(0);
+		});
 		_steps.push_back([=] { controller()->showSettings(); });
 		_steps.push_back([=] {
 			take(theme + u"-settings"_q);
@@ -222,13 +234,15 @@ void Show::start() {
 		_steps.push_back([=] {
 			take(theme + u"-menu"_q);
 			window()->hideSettingsAndLayer(anim::type::instant);
-			resize(1500, 800);
-			controller()->showPeerInfo(
-				chat(0)->peer,
-				Window::SectionShow::Way::Forward);
+			Core::App().settings().setThirdSectionInfoEnabled(true);
+			resize(1400, 800);
+			controller()->resizeForThirdSection();
+			controller()->updateColumnLayout();
 		});
 		_steps.push_back([=] {
 			take(theme + u"-profile"_q);
+			Core::App().settings().setThirdSectionInfoEnabled(false);
+			controller()->closeThirdSection();
 			open(0);
 			resize(480, 800);
 		});
@@ -247,6 +261,14 @@ void Show::start() {
 	_steps.push_back(night);
 	_steps.push_back([=] { open(0); });
 	look(Window::Theme::IsNightMode() ? u"day"_q : u"night"_q);
+	for (auto i = 0; i != 4; ++i) {
+		_steps.push_back([=] {
+			resize(1100, 760);
+			open(0);
+			ApplyTheme(controller(), i);
+		});
+		_steps.push_back([=] { take(u"theme-%1"_q.arg(i)); });
+	}
 	_steps.push_back([=] { Core::Quit(); });
 	next();
 }
@@ -308,7 +330,7 @@ void Show::fill() {
 			--left;
 			auto fields = HistoryItemCommonFields();
 			fields.id = ++id;
-			fields.flags = MessageFlag::HasFromId;
+			fields.flags = MessageFlag::HistoryEntry | MessageFlag::HasFromId;
 			if (line.out) {
 				fields.flags |= MessageFlag::Outgoing;
 			}

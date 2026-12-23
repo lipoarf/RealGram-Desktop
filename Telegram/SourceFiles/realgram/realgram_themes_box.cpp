@@ -182,6 +182,13 @@ void PaintTheme(
 
 } // namespace
 
+void ApplyTheme(not_null<Window::SessionController*> controller, int index) {
+	const auto &list = Themes();
+	if (index >= 0 && index < int(list.size())) {
+		Apply(controller, list[index]);
+	}
+}
+
 void ThemesBox(
 		not_null<Ui::GenericBox*> box,
 		not_null<Window::SessionController*> controller) {
