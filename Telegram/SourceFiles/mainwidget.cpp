@@ -2838,6 +2838,16 @@ void MainWidget::paintEvent(QPaintEvent *e) {
 			auto p = QPainter(this);
 			p.setClipRegion(between);
 			RealGram::Islands::FillBase(p, between.boundingRect());
+			if (const auto skip = _controller->filtersWidth()) {
+				// The folders are to the left of this widget.
+				const auto gap = RealGram::Islands::Gap();
+				const auto top = RealGram::Islands::TopGap();
+				RealGram::Islands::PaintShadow(p, QRect(
+					gap - skip,
+					top,
+					skip - gap,
+					height() - top - gap));
+			}
 			for (const auto frame : {
 				_firstIsland.get(),
 				_mainIsland.get(),

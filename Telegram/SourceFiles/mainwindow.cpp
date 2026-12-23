@@ -115,6 +115,16 @@ MainWindow::MainWindow(not_null<Window::Controller*> controller)
 		) | rpl::on_next([=](QRect clip) {
 			auto p = QPainter(bodyWidget());
 			RealGram::Islands::FillBase(p, clip);
+			const auto session = sessionController();
+			if (const auto skip = session ? session->filtersWidth() : 0) {
+				const auto gap = RealGram::Islands::Gap();
+				const auto top = RealGram::Islands::TopGap();
+				RealGram::Islands::PaintShadow(p, QRect(
+					gap,
+					top,
+					skip - gap,
+					bodyWidget()->height() - top - gap));
+			}
 		}, bodyWidget()->lifetime());
 	}
 }

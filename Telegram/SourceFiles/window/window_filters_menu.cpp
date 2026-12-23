@@ -153,8 +153,9 @@ void FiltersMenu::setup() {
 			&_outer,
 			RealGram::Islands::Radius(),
 			RealGram::Islands::Frame::Kind::Still,
-			[](QPainter &p, QRect clip) {
+			[=](QPainter &p, QRect clip) {
 				RealGram::Islands::FillBase(p, clip);
+				RealGram::Islands::PaintShadow(p, _island->geometry());
 			});
 		_island->raise();
 		RealGram::Islands::RoundHighlight(
