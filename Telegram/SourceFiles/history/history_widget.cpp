@@ -239,6 +239,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/utils/telegram_helpers.h"
 #include "realgram/ai/ai_agent.h"
 #include "realgram/ai/ai_panel.h"
+#include "realgram/ai/ai_translation.h"
 #include "realgram/realgram_text.h"
 #include "boxes/abstract_box.h"
 
@@ -6293,6 +6294,9 @@ void HistoryWidget::send(Api::SendOptions options) {
 		_voiceRecordBar->requestToSendWithOptions(options);
 		return;
 	}
+	if (translateBeforeSending(options)) {
+		return;
+	}
 
 	sendTextWithTags(
 		_field->getTextWithAppliedMarkdown(),
@@ -6300,6 +6304,60 @@ void HistoryWidget::send(Api::SendOptions options) {
 		options,
 		nullptr,
 		true);
+}
+
+// RealGram's live translation: the text waits in the field until it is in
+// the other side's language and then goes out by itself.
+bool HistoryWidget::translateBeforeSending(Api::SendOptions options) {
+	const auto text = _field->getLastText();
+	if (text == base::take(_aiTranslatedText)) {
+		return false;
+	}
+	const auto history = _history;
+	const auto language = RealGram::Ai::Translation::OutgoingLanguage(
+		history->peer,
+		text);
+	if (language.isEmpty()) {
+		return false;
+	} else if (_aiTranslation
+		&& _aiTranslation->text() == text
+		&& _aiTranslation->chat() == history->peer) {
+		return true;
+	}
+	controller()->showToast(RealGram::Text(
+		u"Перевожу…"_q,
+		u"Translating…"_q));
+	const auto done = [=](const QString &translated) {
+		_aiTranslation = nullptr;
+		// Changed or left meanwhile: the user goes on by themselves.
+		if (_history != history || _field->getLastText() != text) {
+			return;
+		} else if (!translated.isEmpty()) {
+			setFieldText({ translated, {} }, TextUpdateEvent::SaveDraft);
+			_aiTranslatedText = _field->getLastText();
+			send(options);
+			return;
+		}
+		controller()->show(Ui::MakeConfirmBox({
+			.text = RealGram::Text(
+				u"Перевести не получилось. Отправить как есть?"_q,
+				u"The translation did not work. Send it as it is?"_q),
+			.confirmed = crl::guard(this, [=](Fn<void()> close) {
+				close();
+				if (_history == history && _field->getLastText() == text) {
+					_aiTranslatedText = text;
+					send(options);
+				}
+			}),
+			.confirmText = tr::lng_send_button(),
+		}));
+	};
+	_aiTranslation = std::make_unique<RealGram::Ai::OutgoingTranslation>(
+		history->peer,
+		text,
+		language,
+		crl::guard(this, done));
+	return true;
 }
 
 void HistoryWidget::sendRichDraft(

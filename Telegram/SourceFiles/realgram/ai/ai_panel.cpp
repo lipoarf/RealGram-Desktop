@@ -16,8 +16,13 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/ai/ai_actions.h"
 #include "realgram/ai/ai_chat.h"
 #include "realgram/ai/ai_config.h"
+#include "realgram/ai/ai_guest.h"
+#include "realgram/realgram_memory_box.h"
+#include "realgram/realgram_replies_box.h"
 #include "realgram/realgram_text.h"
+#include "realgram/realgram_translation_box.h"
 #include "ui/controls/send_button.h"
+#include "ui/layers/generic_box.h"
 #include "ui/painter.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
@@ -26,6 +31,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "ui/widgets/scroll_area.h"
 #include "ui/widgets/separate_panel.h"
 #include "ui/wrap/vertical_layout.h"
+#include "window/window_session_controller.h"
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
@@ -430,26 +436,68 @@ void AddMessageActions(not_null<Ui::PopupMenu*> menu, HistoryItem *item) {
 		&st::menuIconBot);
 }
 
+namespace {
+
+void FillChatMenu(not_null<Ui::PopupMenu*> menu, not_null<PeerData*> chat) {
+	const auto session = &chat->session();
+	const auto show = [=](auto box) {
+		return [=] {
+			if (const auto window = session->tryResolveWindow(chat)) {
+				window->show(Box(box, window, chat));
+			}
+		};
+	};
+	menu->addAction(
+		Text(u"Спросить о чате"_q, u"Ask About the Chat"_q),
+		[=] { ShowAssistant(session, chat); },
+		&st::menuIconBot);
+	if (CanAutoReply(chat)) {
+		menu->addAction(
+			(AutoReplyEnabled(chat)
+				? Text(u"Автоответ: включён"_q, u"Auto-Reply: On"_q)
+				: Text(u"Автоответ"_q, u"Auto-Reply"_q)),
+			show(ChatReplyBox),
+			&st::menuIconReply);
+		const auto guest = GuestAi::Enabled(chat);
+		menu->addAction(
+			(guest
+				? Text(
+					u"Убрать ИИ у собеседника"_q,
+					u"Take the AI from the Other Person"_q)
+				: Text(
+					u"Дать ИИ собеседнику"_q,
+					u"Give the AI to the Other Person"_q)),
+			[=] { GuestAi::SetEnabled(chat, !guest); },
+			&st::menuIconInvite);
+	}
+	if (!chat->isSelf()) {
+		menu->addAction(
+			Text(u"Живой перевод"_q, u"Live Translation"_q),
+			show(ChatTranslationBox),
+			&st::menuIconTranslate);
+	}
+	menu->addAction(
+		Text(u"Что ИИ помнит"_q, u"What the AI Remembers"_q),
+		show(ChatMemoryBox),
+		&st::menuIconStorage);
+}
+
+} // namespace
+
 void AddChatActions(
 		PeerData *chat,
 		const Ui::Menu::MenuCallback &addAction) {
 	if (!chat) {
 		return;
 	}
-	const auto session = &chat->session();
-	addAction(
-		Text(u"Спросить ИИ о чате"_q, u"Ask the AI About the Chat"_q),
-		[=] { ShowAssistant(session, chat); },
-		&st::menuIconBot);
-	if (CanAutoReply(chat)) {
-		const auto enabled = AutoReplyEnabled(chat);
-		addAction(
-			(enabled
-				? Text(u"Выключить ИИ-автоответ"_q, u"Turn Auto-Reply Off"_q)
-				: Text(u"Включить ИИ-автоответ"_q, u"Turn Auto-Reply On"_q)),
-			[=] { SetAutoReplyEnabled(chat, !enabled); },
-			&st::menuIconBotCommands);
-	}
+	addAction(Ui::Menu::MenuCallback::Args{
+		.text = Text(u"ИИ"_q, u"AI"_q),
+		.handler = nullptr,
+		.icon = &st::menuIconBot,
+		.fillSubmenu = [=](not_null<Ui::PopupMenu*> menu) {
+			FillChatMenu(menu, chat);
+		},
+	});
 }
 
 rpl::producer<SuggestRequest> SuggestRequests() {

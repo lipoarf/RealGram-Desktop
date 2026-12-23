@@ -17,6 +17,7 @@ namespace RealGram::Ai {
 namespace {
 
 const auto kConfigKey = u"ai.config"_q;
+const auto kPausedKey = u"ai.autoReplyPaused"_q;
 
 [[nodiscard]] Config Load() {
 	const auto data = Storage::Read(kConfigKey).toObject();
@@ -159,6 +160,27 @@ void DisableAllAutoReplies(not_null<Main::Session*> session) {
 
 int AutoReplyCount(not_null<Main::Session*> session) {
 	return Storage::Read(AutoReplyKey(session)).toArray().size();
+}
+
+std::vector<PeerId> AutoReplyChats(not_null<Main::Session*> session) {
+	auto result = std::vector<PeerId>();
+	for (const auto &value : Storage::Read(
+			AutoReplyKey(session)).toArray()) {
+		result.push_back(
+			PeerId(PeerIdHelper(value.toString().toULongLong())));
+	}
+	return result;
+}
+
+bool AutoReplyPaused() {
+	return Storage::Read(kPausedKey).toBool();
+}
+
+void SetAutoReplyPaused(bool paused) {
+	if (AutoReplyPaused() != paused) {
+		Storage::Write(kPausedKey, paused);
+		AutoReplyStream().fire({});
+	}
 }
 
 rpl::producer<> AutoReplyChanges() {

@@ -6,8 +6,15 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 */
 #include "realgram/realgram_features.h"
 
+#include "main/main_session.h"
+#include "realgram/ai/ai_digest.h"
+#include "realgram/ai/ai_panel.h"
+#include "realgram/realgram_memory_box.h"
+#include "realgram/realgram_replies_box.h"
 #include "realgram/realgram_text.h"
+#include "realgram/realgram_translation_box.h"
 #include "realgram/realgram_voices_box.h"
+#include "realgram/realgram_watchdog_box.h"
 #include "settings/settings_builder.h"
 #include "ui/layers/generic_box.h"
 #include "window/window_session_controller.h"
@@ -34,6 +41,41 @@ void BuildFeatures(Settings::Builder::SectionBuilder &builder) {
 			.onClick = std::move(callback),
 		});
 	};
+	add(
+		u"replies"_q,
+		st::menuIconReply,
+		Text(u"Автоответы"_q, u"Auto-Replies"_q),
+		[=] { controller->show(Box(RepliesBox, controller)); });
+	add(
+		u"guest"_q,
+		st::menuIconInvite,
+		Text(u"ИИ для собеседника"_q, u"AI for the Other Person"_q),
+		[=] { controller->show(Box(GuestBox, controller)); });
+	add(
+		u"translation"_q,
+		st::menuIconTranslate,
+		Text(u"Живой перевод"_q, u"Live Translation"_q),
+		[=] { controller->show(Box(TranslationsBox, controller)); });
+	add(
+		u"watchdog"_q,
+		st::menuIconNotifications,
+		Text(u"Сторож"_q, u"Watchdog"_q),
+		[=] { controller->show(Box(WatchdogBox, controller)); });
+	add(
+		u"memory"_q,
+		st::menuIconStorage,
+		Text(u"Память ИИ"_q, u"The AI's Memory"_q),
+		[=] { controller->show(Box(MemoryBox, controller)); });
+	add(
+		u"digest"_q,
+		st::menuIconNews,
+		Text(u"Сводка дня"_q, u"Day's Digest"_q),
+		[=] {
+			Ai::ShowAssistant(
+				&controller->session(),
+				nullptr,
+				Ai::DigestRequest());
+		});
 	add(
 		u"voices"_q,
 		st::menuIconSoundOn,

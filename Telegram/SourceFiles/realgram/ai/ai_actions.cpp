@@ -10,6 +10,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "api/api_updates.h"
 #include "apiwrap.h"
 #include "base/call_delayed.h"
+#include "data/data_histories.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
@@ -19,6 +20,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/ai/ai_config.h"
 #include "realgram/ai/ai_memory.h"
 #include "realgram/ai/ai_text.h"
+#include "ui/text/text_entity.h"
 
 namespace RealGram::Ai {
 namespace {
@@ -30,6 +32,11 @@ constexpr auto kDescriptionEach = 120 * crl::time(1000);
 constexpr auto kDescriptionCharacters = 24'000;
 constexpr auto kDescriptionLimit = 2000;
 constexpr auto kDescriptionMin = 10;
+constexpr auto kMaxFacts = 6;
+constexpr auto kMinFact = 8;
+constexpr auto kMaxFact = 300;
+
+const auto kFactsMarker = u"===FACTS==="_q;
 
 struct Describing {
 	std::unique_ptr<Request> request;
@@ -52,6 +59,25 @@ using DescribingMap = base::flat_map<not_null<PeerData*>, Describing>;
 	}
 	chat->session().lifetime().add([=] { AllDescribing().remove(chat); });
 	return map.emplace(chat).first->second;
+}
+
+// The facts the model listed, one a line, without bullets and without its
+// ways of saying there are none.
+[[nodiscard]] QStringList ParseFacts(const QString &text) {
+	auto result = QStringList();
+	for (auto line : text.split('\n')) {
+		static const auto bullets = QRegularExpression(
+			QString::fromUtf8("^[\\s\\-•*–—]+"));
+		line = line.remove(bullets).trimmed();
+		if (line.size() >= kMinFact
+			&& line.size() <= kMaxFact
+			&& !line.startsWith('(')
+			&& !line.startsWith('<')
+			&& result.size() < kMaxFacts) {
+			result.push_back(line);
+		}
+	}
+	return result;
 }
 
 void Describe(
@@ -88,12 +114,24 @@ How they talk: tone, jokes, what they like or dislike to talk about.
 More about them: family, interests, worries, plans, important dates.
 About ME: facts ME told there.
 Now: current topics, what was agreed or promised and when, what is still open.
-Only what the chat or the old description says: no guesses about feelings or intentions. Keep old facts that still hold, replace the ones that changed, drop what no longer matters. Give real dates instead of "tomorrow". No passwords, codes, card numbers or addresses. At most 1200 characters.
-Output only the description.)").arg(
+Only what the chat or the old description says: no guesses about feelings or intentions. Keep old facts that still hold, replace the ones that changed, drop what no longer matters. Give real dates instead of "tomorrow". No passwords, codes, card numbers or addresses. At most 1200 characters.%5
+After the description write a line with only %6 and under it the NEW lasting facts from the chat that are not in <memory about this chat> yet, one a line, at most 6: names of people and pets, birthdays and other dates, studies, work, tastes, promises. Each one short, clear by itself, about whom it is and with its date if it has one. %7Only what was said, nothing passing, no secrets like codes or addresses. Nothing new: leave that part empty.
+Output only this.)").arg(
 		session->user()->name(),
 		NowText(),
 		Transcript(chat, messages, kDescriptionCharacters),
-		assistant.isEmpty() ? u"none"_q : assistant.join(u", "_q));
+		assistant.isEmpty() ? u"none"_q : assistant.join(u", "_q),
+		((about && about->edited)
+			? u"\nME wrote or corrected the old description: keep everything "
+				"ME put there unless a newer message clearly changes it."_q
+			: QString()),
+		kFactsMarker,
+		// A note the user deleted must not come back from the messages it
+		// was first found in.
+		((about && about->lastMessageId)
+			? u"Take them only from messages after #%1. "_q.arg(
+				about->lastMessageId.bare)
+			: QString()));
 	state.request = std::make_unique<Request>(CurrentConfig(), Request::Args{
 		.turns = {
 			{ .role = Role::System, .content = system },
@@ -104,13 +142,22 @@ Output only the description.)").arg(
 		.done = [=](Answer answer) {
 			auto &state = DescribingFor(chat);
 			state.running = false;
-			const auto text = answer.turn.content.trimmed();
+			const auto content = answer.turn.content;
+			const auto marker = content.indexOf(kFactsMarker);
+			const auto text = content.left(marker).trimmed();
 			// Changed or cleared by the user meanwhile: that stands.
 			if (answer.error.isEmpty()
 				&& text.size() >= kDescriptionMin
 				&& text.size() <= kDescriptionLimit
 				&& Memory::Description(session, chat->id) == about) {
 				Memory::SetDescription(session, chat->id, text, last);
+				if (marker >= 0) {
+					const auto facts = ParseFacts(
+						content.mid(marker + kFactsMarker.size()));
+					for (const auto &fact : facts) {
+						Memory::AddNote(session, chat->id, fact, true);
+					}
+				}
 			}
 		},
 	});
@@ -135,13 +182,23 @@ bool CanAutoReply(not_null<PeerData*> chat) {
 }
 
 void SendText(not_null<PeerData*> chat, const QString &text, MsgId replyTo) {
+	SendMarkedText(chat, TextWithEntities{ text }, replyTo);
+}
+
+void SendMarkedText(
+		not_null<PeerData*> chat,
+		const TextWithEntities &text,
+		MsgId replyTo) {
 	const auto history = chat->owner().history(chat);
 	auto message = Api::MessageToSend(Api::SendAction(history));
 	message.action.clearDraft = false;
 	if (replyTo) {
 		message.action.replyTo.messageId = FullMsgId(chat->id, replyTo);
 	}
-	message.textWithTags.text = text;
+	message.textWithTags = {
+		text.text,
+		TextUtilities::ConvertEntitiesToTextTags(text.entities),
+	};
 	chat->session().api().sendMessage(std::move(message));
 }
 
@@ -154,6 +211,11 @@ void PinMessage(not_null<PeerData*> chat, MsgId id) {
 	)).done([=](const MTPUpdates &result) {
 		session->api().applyUpdates(result);
 	}).send();
+}
+
+void MarkRead(not_null<PeerData*> chat, MsgId till) {
+	auto &owner = chat->owner();
+	owner.histories().readInboxTill(owner.history(chat), till);
 }
 
 void UpdateDescription(

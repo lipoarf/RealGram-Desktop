@@ -156,18 +156,10 @@ const auto kMe = u"ME"_q;
 		result.push_back(about->text);
 		result.push_back(u"</description>"_q);
 	}
-	const auto notes = Memory::Notes(session, chat->id);
-	if (!notes.empty()) {
+	const auto notes = Memory::NoteLines(session, chat->id);
+	if (!notes.isEmpty()) {
 		result.push_back(u"<memory about this chat>"_q);
-		auto index = 0;
-		for (const auto &note : notes) {
-			result.push_back(QString::number(++index)
-				+ u". "_q
-				+ note.text
-				+ u" (saved "_q
-				+ DateTimeText(note.date)
-				+ ')');
-		}
+		result.append(notes);
 		result.push_back(u"</memory>"_q);
 	}
 	return result;
@@ -295,22 +287,12 @@ Keeping context straight:
 }
 
 QString GeneralMemory(not_null<Main::Session*> session) {
-	const auto notes = Memory::Notes(session);
-	if (notes.empty()) {
-		return QString();
-	}
-	auto result = QStringList{ u"<memory about the user>"_q };
-	auto index = 0;
-	for (const auto &note : notes) {
-		result.push_back(QString::number(++index)
-			+ u". "_q
-			+ note.text
-			+ u" (saved "_q
-			+ DateTimeText(note.date)
-			+ ')');
-	}
-	result.push_back(u"</memory>"_q);
-	return result.join('\n');
+	const auto notes = Memory::NoteLines(session);
+	return notes.isEmpty()
+		? QString()
+		: (u"<memory about the user>\n"_q
+			+ notes.join('\n')
+			+ u"\n</memory>"_q);
 }
 
 QString OwnInstructions() {

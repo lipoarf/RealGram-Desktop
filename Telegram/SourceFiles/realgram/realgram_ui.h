@@ -6,11 +6,18 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 */
 #pragma once
 
+class PeerData;
+
 namespace Ui {
 class FlatLabel;
+class GenericBox;
 class SettingsButton;
 class VerticalLayout;
 } // namespace Ui
+
+namespace Window {
+class SessionController;
+} // namespace Window
 
 namespace RealGram {
 
@@ -69,5 +76,66 @@ not_null<Ui::FlatLabel*> AddText(
 void AddNote(
 	not_null<Ui::VerticalLayout*> container,
 	const QString &text);
+
+// A chat with its picture, a line about it and a few words on the right.
+void AddPeerRow(
+	not_null<Ui::VerticalLayout*> container,
+	not_null<PeerData*> peer,
+	const QString &detail,
+	Fn<void()> callback,
+	const QString &label = QString());
+
+// A text of any length that can be clicked: its first line is bold when
+// there is a title.
+void AddTextRow(
+	not_null<Ui::VerticalLayout*> container,
+	const QString &title,
+	const QString &text,
+	const QString &detail,
+	Fn<void()> callback);
+
+// Fills a part of the box and fills it anew after every change, keeping the
+// place it is scrolled to.
+void AddRefreshed(
+	not_null<Ui::GenericBox*> box,
+	rpl::producer<> changes,
+	Fn<void(not_null<Ui::VerticalLayout*> container)> fill);
+
+struct ActionItem {
+	QString title;
+	Fn<void()> callback;
+	bool danger = false;
+};
+// A small window with a few things to choose from.
+void ShowActions(
+	not_null<Window::SessionController*> controller,
+	const QString &title,
+	std::vector<ActionItem> items);
+
+struct ChoiceItem {
+	QString title;
+	bool chosen = false;
+	Fn<void()> callback;
+};
+void ShowChoice(
+	not_null<Window::SessionController*> controller,
+	const QString &title,
+	std::vector<ChoiceItem> items);
+
+void ShowConfirm(
+	not_null<Window::SessionController*> controller,
+	const QString &text,
+	const QString &button,
+	Fn<void()> confirmed);
+
+void ChooseChat(
+	not_null<Window::SessionController*> controller,
+	const QString &title,
+	Fn<bool(not_null<PeerData*>)> filter,
+	Fn<void(not_null<PeerData*>)> chosen);
+
+// "14:05" today, "23 дек, 14:05" before.
+[[nodiscard]] QString ShortDate(TimeId date);
+[[nodiscard]] QString OneLine(const QString &text, int limit = 160);
 
 } // namespace RealGram

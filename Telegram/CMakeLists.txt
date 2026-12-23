@@ -164,6 +164,14 @@ set(ayugram_files
         realgram/ai/ai_client.h
         realgram/ai/ai_config.cpp
         realgram/ai/ai_config.h
+        realgram/ai/ai_digest.cpp
+        realgram/ai/ai_digest.h
+        realgram/ai/ai_guest.cpp
+        realgram/ai/ai_guest.h
+        realgram/ai/ai_journal.cpp
+        realgram/ai/ai_journal.h
+        realgram/ai/ai_manners.cpp
+        realgram/ai/ai_manners.h
         realgram/ai/ai_memory.cpp
         realgram/ai/ai_memory.h
         realgram/ai/ai_messages.cpp
@@ -174,6 +182,10 @@ set(ayugram_files
         realgram/ai/ai_style.h
         realgram/ai/ai_text.cpp
         realgram/ai/ai_text.h
+        realgram/ai/ai_translation.cpp
+        realgram/ai/ai_translation.h
+        realgram/ai/ai_watchdog.cpp
+        realgram/ai/ai_watchdog.h
         realgram/fx/voice_fx.cpp
         realgram/fx/voice_fx.h
         realgram/realgram_ai_settings.cpp
@@ -188,6 +200,12 @@ set(ayugram_files
         realgram/realgram_features.h
         realgram/realgram_icons.cpp
         realgram/realgram_icons.h
+        realgram/realgram_memory_box.cpp
+        realgram/realgram_memory_box.h
+        realgram/realgram_notice.cpp
+        realgram/realgram_notice.h
+        realgram/realgram_replies_box.cpp
+        realgram/realgram_replies_box.h
         realgram/realgram_session.cpp
         realgram/realgram_session.h
         realgram/realgram_storage.cpp
@@ -196,6 +214,8 @@ set(ayugram_files
         realgram/realgram_text.h
         realgram/realgram_themes_box.cpp
         realgram/realgram_themes_box.h
+        realgram/realgram_translation_box.cpp
+        realgram/realgram_translation_box.h
         realgram/realgram_ui.cpp
         realgram/realgram_ui.h
         realgram/realgram_updates.cpp
@@ -204,6 +224,8 @@ set(ayugram_files
         realgram/realgram_voice_strip.h
         realgram/realgram_voices_box.cpp
         realgram/realgram_voices_box.h
+        realgram/realgram_watchdog_box.cpp
+        realgram/realgram_watchdog_box.h
         ayu/ayu_infra.cpp
         ayu/ayu_infra.h
         ayu/utils/ayu_mapper.cpp

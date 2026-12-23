@@ -29,6 +29,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 
+// RealGram includes
+#include "realgram/ai/ai_translation.h"
+
 
 namespace HistoryView {
 namespace {
@@ -39,11 +42,20 @@ constexpr auto kMaxCheckInBunch = 100;
 constexpr auto kRequestLengthLimit = 24 * 1024;
 constexpr auto kRequestCountLimit = 20;
 
+// RealGram's live translation is done by the user's own AI.
+[[nodiscard]] std::unique_ptr<Ui::TranslateProvider> CreateProvider(
+		not_null<History*> history) {
+	auto live = RealGram::Ai::Translation::CreateProvider(history->peer);
+	return live
+		? std::move(live)
+		: Ui::CreateTranslateProvider(&history->session());
+}
+
 } // namespace
 
 TranslateTracker::TranslateTracker(not_null<History*> history)
 : _history(history)
-, _provider(Ui::CreateTranslateProvider(&_history->session()))
+, _provider(CreateProvider(_history))
 , _api(&_history->session().mtp())
 , _limit(kEnoughForRecognition) {
 	setup();
@@ -84,6 +96,36 @@ void TranslateTracker::setup() {
 	) | rpl::on_next([=](TranslationProvider) {
 		resetProvider();
 	}, _lifetime);
+
+	RealGram::Ai::Translation::IncomingValue(
+		peer
+	) | rpl::on_next([=](LanguageId to) {
+		translateLive(to);
+	}, _lifetime);
+}
+
+void TranslateTracker::translateLive(LanguageId to) {
+	if (!to && !_liveTranslation) {
+		return;
+	}
+	_liveTranslation = false;
+	resetProvider();
+	if (!to) {
+		stopAndRevert();
+		return;
+	}
+	_liveTranslation = true;
+	const auto from = RealGram::Ai::Translation::ChatLanguage(_history->peer);
+	const auto start = [&](not_null<History*> history) {
+		if (!history->translateOfferedFrom()) {
+			history->translateOfferFrom(from);
+		}
+		history->translateTo(to);
+	};
+	start(_history);
+	if (const auto migrated = _history->migrateFrom()) {
+		start(migrated);
+	}
 }
 
 bool TranslateTracker::enoughForRecognition() const {
@@ -254,6 +296,9 @@ void TranslateTracker::cancelSentRequest() {
 }
 
 void TranslateTracker::stopAndRevert() {
+	if (_liveTranslation) {
+		return;
+	}
 	cancelToRequest();
 	cancelSentRequest();
 	const auto owner = &_history->owner();
@@ -274,7 +319,7 @@ void TranslateTracker::stopAndRevert() {
 void TranslateTracker::resetProvider() {
 	cancelToRequest();
 	cancelSentRequest();
-	_provider = Ui::CreateTranslateProvider(&_history->session());
+	_provider = CreateProvider(_history);
 	invalidateTranslations();
 }
 

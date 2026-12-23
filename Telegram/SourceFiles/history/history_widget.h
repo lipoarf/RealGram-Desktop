@@ -151,6 +151,7 @@ struct VoiceToSend;
 } // namespace HistoryView::Controls
 
 namespace RealGram::Ai {
+class OutgoingTranslation;
 class Suggestion;
 } // namespace RealGram::Ai
 
@@ -488,6 +489,7 @@ private:
 		Api::SendOptions options,
 		Fn<void()> done);
 	void send(Api::SendOptions options);
+	[[nodiscard]] bool translateBeforeSending(Api::SendOptions options);
 	void sendWithModifiers(Qt::KeyboardModifiers modifiers);
 	void sendScheduled(Api::SendOptions initialOptions);
 	[[nodiscard]] SendMenu::Details sendButtonMenuDetails() const;
@@ -960,6 +962,8 @@ private:
 	HistoryView::Controls::ComposeAiButton * const _suggestReply = nullptr;
 	std::unique_ptr<RealGram::Ai::Suggestion> _aiSuggestion;
 	QString _aiSuggestedText;
+	std::unique_ptr<RealGram::Ai::OutgoingTranslation> _aiTranslation;
+	QString _aiTranslatedText;
 	Ui::IconButton * const _sendAsFile = nullptr;
 	Ui::IconButton * const _expand = nullptr;
 	Ui::IconButton * const _discardRichDraft = nullptr;

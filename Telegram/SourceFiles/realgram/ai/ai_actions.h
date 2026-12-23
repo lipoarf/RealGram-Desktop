@@ -27,7 +27,12 @@ void SendText(
 	not_null<PeerData*> chat,
 	const QString &text,
 	MsgId replyTo = 0);
+void SendMarkedText(
+	not_null<PeerData*> chat,
+	const TextWithEntities &text,
+	MsgId replyTo = 0);
 void PinMessage(not_null<PeerData*> chat, MsgId id);
+void MarkRead(not_null<PeerData*> chat, MsgId till);
 
 // Updates the AI's description of the chat if it is due, after a while, so
 // that it does not slow down the answer.

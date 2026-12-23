@@ -67,6 +67,8 @@ private:
 	void remember(const QJsonObject &arguments, Done done);
 	void forget(const QJsonObject &arguments, Done done);
 	void describeChat(const QJsonObject &arguments, Done done);
+	void searchMemory(const QJsonObject &arguments, Done done);
+	void dayDigest(const QJsonObject &arguments, Done done);
 	void setAutoReply(const QJsonObject &arguments, Done done);
 
 	[[nodiscard]] PeerData *chat(const QJsonObject &arguments) const;

@@ -16,6 +16,8 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/ai/ai_panel.h"
 #include "realgram/realgram_autopilot_box.h"
 #include "realgram/realgram_edit_box.h"
+#include "realgram/realgram_memory_box.h"
+#include "realgram/realgram_replies_box.h"
 #include "realgram/realgram_text.h"
 #include "realgram/realgram_updates.h"
 #include "settings/sections/settings_dictation.h"
@@ -309,29 +311,19 @@ void BuildMemory(SectionBuilder &builder) {
 	builder.addSubsectionTitle(Static(
 		u"Память и голосовые"_q,
 		u"Memory and Voice"_q));
-	const auto clear = builder.addButton({
+	builder.addButton({
 		.id = u"realgram/ai/memory"_q,
-		.title = Static(u"Очистить память ИИ"_q, u"Clear the AI's Memory"_q),
+		.title = Static(u"Что ИИ помнит"_q, u"What the AI Remembers"_q),
 		.st = &st::settingsButtonNoIcon,
-		.label = rpl::single(QString::number(Memory::Count(session))),
+		.label = rpl::single(rpl::empty) | rpl::then(
+			Memory::Changes()
+		) | rpl::map([=] {
+			return QString::number(Memory::Count(session));
+		}),
+		.onClick = [=] {
+			controller->show(Box(RealGram::MemoryBox, controller));
+		},
 	});
-	if (clear) {
-		clear->setClickedCallback([=] {
-			controller->show(Ui::MakeConfirmBox({
-				.text = Text(
-					u"Удалить все заметки и описания чатов, которые ИИ "
-						"запомнил? Вернуть их нельзя."_q,
-					u"Delete every note and chat description the AI has "
-						"kept? This cannot be undone."_q),
-				.confirmed = [=](Fn<void()> close) {
-					Memory::ClearAll(session);
-					close();
-				},
-				.confirmText = tr::lng_box_delete(),
-				.confirmStyle = &st::attentionBoxButton,
-			}));
-		});
-	}
 	builder.addButton({
 		.id = u"realgram/ai/speech"_q,
 		.title = Static(
@@ -363,9 +355,7 @@ void BuildAutomation(SectionBuilder &builder) {
 	builder.addSubsectionTitle(Static(u"Автоматика"_q, u"Automation"_q));
 	builder.addButton({
 		.id = u"realgram/ai/auto_reply"_q,
-		.title = Static(
-			u"Выключить автоответ везде"_q,
-			u"Turn Auto-Reply Off Everywhere"_q),
+		.title = Static(u"Автоответы"_q, u"Auto-Replies"_q),
 		.st = &st::settingsButtonNoIcon,
 		.label = rpl::single(rpl::empty) | rpl::then(
 			AutoReplyChanges()
@@ -373,7 +363,9 @@ void BuildAutomation(SectionBuilder &builder) {
 			return Text(u"чатов: %1"_q, u"chats: %1"_q).arg(
 				AutoReplyCount(session));
 		}),
-		.onClick = [=] { DisableAllAutoReplies(session); },
+		.onClick = [=] {
+			controller->show(Box(RealGram::RepliesBox, controller));
+		},
 	});
 	builder.addButton({
 		.id = u"realgram/ai/autopilot"_q,

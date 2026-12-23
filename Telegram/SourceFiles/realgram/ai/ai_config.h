@@ -46,6 +46,12 @@ void UpdateConfig(Fn<void(Config&)> change);
 void SetAutoReplyEnabled(not_null<PeerData*> peer, bool enabled);
 void DisableAllAutoReplies(not_null<Main::Session*> session);
 [[nodiscard]] int AutoReplyCount(not_null<Main::Session*> session);
+[[nodiscard]] std::vector<PeerId> AutoReplyChats(
+	not_null<Main::Session*> session);
+// The one Stop of everything the AI writes by itself, in all accounts. The
+// chats it is on for are kept.
+[[nodiscard]] bool AutoReplyPaused();
+void SetAutoReplyPaused(bool paused);
 [[nodiscard]] rpl::producer<> AutoReplyChanges();
 
 // A chat as the model knows it and as it is kept in the storage.

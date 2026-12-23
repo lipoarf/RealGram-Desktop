@@ -58,6 +58,7 @@ private:
 	void cancelToRequest();
 	void cancelSentRequest();
 	void stopAndRevert();
+	void translateLive(LanguageId to);
 	void switchTranslation(not_null<HistoryItem*> item, LanguageId id);
 	void resetProvider();
 	void invalidateTranslations();
@@ -72,6 +73,7 @@ private:
 	int _limit = 0;
 	int _addedInBunch = -1;
 	bool _allLoaded = false;
+	bool _liveTranslation = false;
 
 	base::flat_map<not_null<HistoryItem*>, LanguageId> _switchTranslations;
 	base::flat_map<FullMsgId, ItemToRequest> _itemsToRequest;

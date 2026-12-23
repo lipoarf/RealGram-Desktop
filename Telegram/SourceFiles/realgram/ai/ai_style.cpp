@@ -163,8 +163,9 @@ QString Style::prompt(const QString &name) const {
 	auto lines = QStringList{
 		u"How %1 really writes (measured on %2 of their messages; follow it "
 			"exactly):"_q.arg(name).arg(_samples),
-		u"- Length: usually about %1 characters, rarely more than %2. Never "
-			"write longer messages than they do."_q.arg(
+		u"- Length: usually about %1 characters, rarely more than %2. "
+			"Longer only when the other person shares something "
+			"important."_q.arg(
 				_medianLength).arg(std::max(_longLength, _medianLength)),
 		u"- Messages in a row: usually %1, now and then up to %2."_q.arg(
 			_medianBurst).arg(_longBurst),

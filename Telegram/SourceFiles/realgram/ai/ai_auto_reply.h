@@ -8,6 +8,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 
 #include "base/timer.h"
 #include "base/weak_ptr.h"
+#include "realgram/ai/ai_journal.h"
 #include "realgram/ai/ai_messages.h"
 #include "realgram/ai/ai_style.h"
 
@@ -68,6 +69,7 @@ private:
 		crl::time styleRequestedAt = 0;
 		MsgId lastSeenId = 0;
 		MsgId answeredId = 0;
+		QStringList sent;
 		bool hasNewer = false;
 		std::unique_ptr<Request> request;
 		std::optional<Style> style;
@@ -77,6 +79,7 @@ private:
 	void received(not_null<PeerData*> chat);
 	void begin(not_null<PeerData*> chat);
 	void stop(not_null<PeerData*> chat);
+	void stopDisabled();
 	void finish(not_null<PeerData*> chat);
 	void waitWhileTyping(not_null<PeerData*> chat);
 	void answer(not_null<PeerData*> chat);
@@ -118,6 +121,12 @@ private:
 		Fn<void()> callback);
 	void report(
 		not_null<PeerData*> chat,
+		const QString &russian,
+		const QString &english);
+	// Also puts it into the journal.
+	void record(
+		not_null<PeerData*> chat,
+		Journal::Kind kind,
 		const QString &russian,
 		const QString &english);
 

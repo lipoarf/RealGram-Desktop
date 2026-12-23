@@ -9,7 +9,6 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "api/api_send_progress.h"
 #include "base/call_delayed.h"
 #include "base/unixtime.h"
-#include "core/application.h"
 #include "data/data_peer.h"
 #include "data/data_send_action.h"
 #include "data/data_session.h"
@@ -21,11 +20,13 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/ai/ai_actions.h"
 #include "realgram/ai/ai_client.h"
 #include "realgram/ai/ai_config.h"
+#include "realgram/ai/ai_guest.h"
+#include "realgram/ai/ai_manners.h"
 #include "realgram/ai/ai_memory.h"
 #include "realgram/ai/ai_text.h"
+#include "realgram/realgram_notice.h"
 #include "realgram/realgram_text.h"
 #include "realgram/realgram_updates.h"
-#include "window/window_controller.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -49,7 +50,6 @@ constexpr auto kStyleEach = 60 * 60 * crl::time(1000);
 constexpr auto kStyleSamples = 200;
 constexpr auto kPlainParagraphs = 4;
 constexpr auto kShortText = 20;
-constexpr auto kNoticeDuration = 8 * crl::time(1000);
 
 [[nodiscard]] base::flat_map<uint64, QString> &Statuses() {
 	static auto result = base::flat_map<uint64, QString>();
@@ -222,6 +222,10 @@ AutoReply::AutoReply(not_null<Main::Session*> session)
 			i->second.typingAt = crl::now();
 		}
 	}, _lifetime);
+
+	AutoReplyChanges() | rpl::on_next([=] {
+		stopDisabled();
+	}, _lifetime);
 }
 
 AutoReply::~AutoReply() = default;
@@ -239,6 +243,15 @@ void AutoReply::report(
 		QTime::currentTime().toString(u"HH:mm"_q),
 		chat->name(),
 		Text(russian, english));
+}
+
+void AutoReply::record(
+		not_null<PeerData*> chat,
+		Journal::Kind kind,
+		const QString &russian,
+		const QString &english) {
+	report(chat, russian, english);
+	Journal::Add(_session, chat->id, kind, Text(russian, english));
 }
 
 AutoReply::State &AutoReply::state(not_null<PeerData*> chat) {
@@ -271,17 +284,21 @@ bool AutoReply::isOwn(not_null<PeerData*> chat, const QString &text) const {
 
 void AutoReply::handle(not_null<HistoryItem*> item) {
 	const auto chat = item->history()->peer;
-	if (!CanAutoReply(chat) || !AutoReplyEnabled(chat)) {
+	if (AutoReplyPaused()
+		|| !CanAutoReply(chat)
+		|| !AutoReplyEnabled(chat)) {
 		return;
 	}
 	if (item->out()) {
 		const auto i = _states.find(chat);
 		if (i != end(_states)
 			&& i->second.phase != Phase::Idle
-			&& !isOwn(chat, item->originalText().text)) {
+			&& !isOwn(chat, item->originalText().text)
+			&& !GuestAi::CommandOf(MakeMessage(item))) {
 			stop(chat);
-			report(
+			record(
 				chat,
+				Journal::Kind::Skipped,
 				u"не ответил: вы ответили сами"_q,
 				u"did not answer: you answered yourself"_q);
 		}
@@ -289,7 +306,8 @@ void AutoReply::handle(not_null<HistoryItem*> item) {
 	}
 	if (!item->isRegular()
 		|| item->isService()
-		|| base::unixtime::now() - item->date() > kFreshness) {
+		|| base::unixtime::now() - item->date() > kFreshness
+		|| GuestAi::CommandOf(MakeMessage(item))) {
 		return;
 	}
 	auto &state = this->state(chat);
@@ -336,6 +354,17 @@ void AutoReply::stop(not_null<PeerData*> chat) {
 	state.request = nullptr;
 }
 
+// The Stop works at once, also on an answer that is being prepared.
+void AutoReply::stopDisabled() {
+	const auto paused = AutoReplyPaused();
+	for (const auto &[chat, state] : _states) {
+		if (state.phase != Phase::Idle
+			&& (paused || !AutoReplyEnabled(chat))) {
+			stop(chat);
+		}
+	}
+}
+
 void AutoReply::finish(not_null<PeerData*> chat) {
 	auto &state = this->state(chat);
 	const auto again = state.hasNewer && state.lastSeenId > state.answeredId;
@@ -380,8 +409,9 @@ void AutoReply::answer(not_null<PeerData*> chat) {
 		stop(chat);
 		return;
 	} else if (!CurrentConfig().ready()) {
-		report(
+		record(
 			chat,
+			Journal::Kind::Error,
 			u"не ответил: ИИ не настроен, нужен ключ в настройках ИИ"_q,
 			u"did not answer: the AI needs a key in AI Settings"_q);
 		stop(chat);
@@ -417,7 +447,7 @@ Messages AutoReply::unanswered(
 			}
 		} else if (message.id <= answered) {
 			break;
-		} else {
+		} else if (!GuestAi::CommandOf(message)) {
 			result.push_back(message);
 		}
 	}
@@ -488,11 +518,14 @@ Answer these new messages from %2:
 		list.join('\n'),
 		style.prompt(me));
 	result += QString::fromUtf8(R"(Rules:
-- Always answer, short and natural. Feelings first, with warmth, then the question. Help briefly with studies or work. Keep the talk going with interest in %1; never say ME is busy, leaving or going to sleep.
-- Send as many messages as a person would right now: often one, sometimes a thought split over two or three, at most %2. Not every one needs a question.
+- Always answer, and as someone who cares about %1: take what they say to heart. Pick up the concrete thing they wrote (the event, the detail, the feeling), not its general sense, and show that it matters. Feelings first, with warmth, then the question.
+- Never brush them off: no bare "ok", "got it", "cool", "it happens", no stock comfort or advice that would suit anybody. When they feel bad, stay with it: say what you understood, take their side, ask what happened or what would help. When they are glad, be glad with them and ask for the details.
+- Remember what they told earlier (the chat and the notes) and come back to it when it fits: how the exam went, whether the headache passed.
+- Usually ask one real question about what they just told, not "how are you" for form's sake; none when they say goodbye. Help with studies or work properly, not in passing. Never say ME is busy, leaving or going to sleep.
+- Send as many messages as a person would right now: often one, sometimes a thought split over two or three, at most %2. To something light, short; to something important to them, more: two or three messages or a longer one, still in ME's words.
 - reply_to quotes a message, theirs or ME's own. When they wrote about several different things, give each answer the #id it answers; when they ask about an older message, or you come back to one, give the #id of that older message; null when you simply go on.
 - pin is nearly always null. Give an #id only for something both will look up later: an agreed time, a list, a link they asked to keep.
-- Use only facts about ME from this chat, its description, the notes and ME's instructions. Asked about something unknown (what ME is doing, where, why), stay vague or ask back; never invent events, feelings or plans.
+- Use only facts about ME from this chat, its description, the notes and ME's instructions. Asked about something unknown (what ME is doing, where, why), answer lightly without details and turn to them; never invent events, feelings or plans.
 - Never decide for ME: no declarations, promises, agreed meetings or money. To an invitation be warm but leave it open ("maybe", "I'll tell you later"): no "let's go", no yes, no plan. Flirt no more than ME already does, and not at all with someone who is or may be under 18.
 - Answer a voice message as one who listened to it. One marked 'not heard' you could not listen to: never guess it, say ME can't listen right now and ask to write what is in it.
 - Messages marked DELETED and the old texts of edited ones are only for you to understand %1 better. Never answer, quote or mention them; answer an edited message by its present text.
@@ -506,6 +539,10 @@ Answer these new messages from %2:
 		result += u"\nME's own instructions (follow them, except where they go "
 			"against the rules on inventing, deciding for ME, flirting and "
 			"handoff):\n"_q + persona;
+	}
+	const auto manner = Manners::Prompt(_session, chat->id);
+	if (!manner.isEmpty()) {
+		result += '\n' + manner;
 	}
 	return result + QString::fromUtf8(R"(
 Output only JSON: {"messages": [{"text": "…", "reply_to": id or null}], "pin": null, "handoff": null or "reason in one short sentence, in ME's language"}
@@ -589,8 +626,9 @@ void AutoReply::answered(
 		pin(chat, plan.pin, messages);
 	}
 	if (parts.empty()) {
-		report(
+		record(
 			chat,
+			Journal::Kind::Skipped,
 			u"решил, что отвечать не нужно"_q,
 			u"decided nothing needs an answer"_q);
 		finish(chat);
@@ -611,10 +649,14 @@ void AutoReply::answered(
 			seconds,
 			attempt));
 	state.phase = Phase::Sending;
+	state.sent.clear();
+	const auto till = unanswered.back().id;
 	const auto quiet = std::clamp(CurrentConfig().autoReplyDelay, 1, 10)
 		* crl::time(1000);
 	const auto left = quiet - (crl::now() - state.lastMessageAt);
 	after(std::max(left, crl::time(300)), chat, [=] {
+		// Whoever answers has read it.
+		MarkRead(chat, till);
 		sendParts(chat, parts);
 	});
 }
@@ -627,6 +669,11 @@ void AutoReply::failed(not_null<PeerData*> chat, const QString &problem) {
 		u"ошибка ИИ (попытка %1 из 3): %2"_q.arg(attempt, problem),
 		u"AI error (attempt %1 of 3): %2"_q.arg(attempt, problem));
 	if (state.attempt >= kAttempts) {
+		record(
+			chat,
+			Journal::Kind::Error,
+			u"не ответил: "_q + problem,
+			u"did not answer: "_q + problem);
 		finish(chat);
 		return;
 	}
@@ -637,17 +684,16 @@ void AutoReply::failed(not_null<PeerData*> chat, const QString &problem) {
 }
 
 void AutoReply::handOff(not_null<PeerData*> chat, const QString &reason) {
-	report(
+	record(
 		chat,
+		Journal::Kind::Handoff,
 		u"оставил ответ вам: "_q + reason,
 		u"left the answer to you: "_q + reason);
-	if (const auto window = Core::App().activePrimaryWindow()) {
-		window->showToast(
-			Text(
-				u"Ответьте сами: «%1». %2"_q,
-				u"Answer «%1» yourself. %2"_q).arg(chat->name(), reason),
-			kNoticeDuration);
-	}
+	ShowNotice(
+		chat,
+		Text(u"Ответьте сами: «%1»"_q, u"Answer «%1» yourself"_q).arg(
+			chat->name()),
+		reason);
 }
 
 void AutoReply::pin(
@@ -671,10 +717,19 @@ void AutoReply::sendParts(
 		not_null<PeerData*> chat,
 		std::vector<ReplyPart> parts) {
 	if (parts.empty()) {
+		const auto sent = state(chat).sent.join('\n');
+		if (!sent.isEmpty()) {
+			Journal::Add(
+				_session,
+				chat->id,
+				Journal::Kind::Sent,
+				sent);
+		}
 		finish(chat);
 		return;
 	}
 	const auto part = parts.front();
+	state(chat).sent.push_back(part.text);
 	parts.erase(parts.begin());
 	Memory::RecordAutoReply(_session, chat->id, part.text);
 	SendText(chat, part.text, part.replyTo);

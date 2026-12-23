@@ -47,10 +47,33 @@ jobs:
     steps:
       - &directories
         name: Prepare directories
+        shell: pwsh
         run: |
-          mkdir %userprofile%\TBuild\Libraries
-          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
-          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          # The system disk is slow and has too little room to link the program. The other disk is mounted at the path
+          # everything was built at before, so that what is ready stays good.
+          $build = "$env:USERPROFILE\TBuild"
+          New-Item -ItemType Directory -Force $build | Out-Null
+          $disk = Get-PSDrive D -ErrorAction SilentlyContinue
+          if ($disk -and $disk.Free -gt 100GB) {
+            @(
+              'create vdisk file="D:\build.vhdx" maximum=95000 type=expandable'
+              'select vdisk file="D:\build.vhdx"'
+              'attach vdisk'
+              'create partition primary'
+              'format fs=ntfs quick label=build'
+              "assign mount=""$build"""
+            ) | Set-Content -Encoding ascii "$env:RUNNER_TEMP\disk.txt"
+            diskpart /s "$env:RUNNER_TEMP\disk.txt"
+            if ($LASTEXITCODE) { throw 'The disk was not made' }
+            $part = Get-Partition | Where-Object { $_.AccessPaths -contains "$build\" }
+            if ($part.DriveLetter) { $part | Remove-PartitionAccessPath -AccessPath "$($part.DriveLetter):\" }
+            $part | Format-List DriveLetter, AccessPaths, Size
+            New-Item -ItemType Directory -Force D:\Temp | Out-Null
+            "ROOM=true", "TEMP=D:\Temp", "TMP=D:\Temp" | Add-Content $env:GITHUB_ENV
+          }
+          New-Item -ItemType Directory -Force "$build\Libraries" | Out-Null
+          cmd /c mklink /d "$env:GITHUB_WORKSPACE\TBuild" $build
+          "TBUILD=$env:GITHUB_WORKSPACE\TBuild" | Add-Content $env:GITHUB_ENV
 
       - &checkout
         uses: actions/checkout@v6
@@ -100,7 +123,7 @@ jobs:
 
       - &space
         name: Free up disk space
-        if: steps.done.outputs.cache-hit != 'true'
+        if: steps.done.outputs.cache-hit != 'true' && env.ROOM != 'true'
         shell: pwsh
         run: |
           $unused = @(
@@ -255,7 +278,7 @@ jobs:
           # First, so that a mistake in them shows in minutes and not after the thousands of other files.
           cd TBuild/tdesktop/out
           ninja -f build-Release.ninja -t targets all | tr -d '\r' \
-            | grep -E 'Telegram\.dir.*[\\/](realgram[\\/].*|history_widget|history_inner_widget|history_view_context_menu|window_main_menu|window_peer_menu|main_session|settings_main|media_audio_capture|history_view_voice_record_bar|application|data_session)\.cpp\.obj: ' \
+            | grep -E 'Telegram\.dir.*[\\/](realgram[\\/].*|history_widget|history_inner_widget|history_view_context_menu|window_main_menu|window_peer_menu|main_session|settings_main|media_audio_capture|history_view_voice_record_bar|history_view_translate_tracker|application|data_session)\.cpp\.obj: ' \
             | sed -E 's/: [^:]*$//' > own.txt
           cat own.txt
           test -s own.txt
@@ -272,13 +295,6 @@ jobs:
           cd TBuild/tdesktop
           python Telegram/build/realgram/unchanged.py save ${{ steps.build.outcome == 'success' && 'success' || 'failure' }}
           du -sh out
-
-      - name: Save the build
-        if: always() && steps.own.outcome != 'skipped'
-        uses: actions/cache/save@v5
-        with:
-          path: TBuild\tdesktop\out
-          key: ${{ env.OUT_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Collect
         shell: bash
@@ -297,3 +313,11 @@ jobs:
           name: RealGram-Windows
           path: artifact
           retention-days: 30
+
+      # The last, since it takes minutes and nobody waits for it.
+      - name: Save the build
+        if: always() && steps.own.outcome != 'skipped'
+        uses: actions/cache/save@v5
+        with:
+          path: TBuild\tdesktop\out
+          key: ${{ env.OUT_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}

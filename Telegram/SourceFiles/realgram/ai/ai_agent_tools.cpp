@@ -18,6 +18,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "main/main_session.h"
 #include "realgram/ai/ai_actions.h"
 #include "realgram/ai/ai_config.h"
+#include "realgram/ai/ai_digest.h"
 #include "realgram/ai/ai_memory.h"
 #include "realgram/ai/ai_text.h"
 
@@ -26,6 +27,8 @@ namespace {
 
 constexpr auto kFoundChats = 20;
 constexpr auto kLastMessageLimit = 120;
+constexpr auto kDigestHours = 24;
+constexpr auto kMaxDigestHours = 72;
 
 [[nodiscard]] QString UnknownChat() {
 	return u"Unknown chat_id. Look the chat up with list_chats or "
@@ -295,6 +298,27 @@ constexpr auto kLastMessageLimit = 120;
 		.required = { u"chat_id"_q, u"text"_q },
 	});
 	result.push_back({
+		.name = u"search_memory"_q,
+		.description = u"Search what you remember in all chats and about the "
+			"user: notes and chat descriptions."_q,
+		.parameters = {
+			Text(
+				u"query"_q,
+				u"Words to look for; leave out for everything."_q),
+		},
+	});
+	result.push_back({
+		.name = u"day_digest"_q,
+		.description = u"The new messages of the user's chats in the last "
+			"hours, chat by chat, in one call, and who is waiting for the "
+			"user's answer."_q,
+		.parameters = {
+			Number(
+				u"hours"_q,
+				u"How many hours back (default 24, at most 72)."_q),
+		},
+	});
+	result.push_back({
 		.name = u"set_auto_reply"_q,
 		.description = u"Turn the AI's automatic replies on or off for a "
 			"private chat: while on, RealGram answers new messages there by "
@@ -336,6 +360,8 @@ void Agent::run(const ToolCall &call, Done done) {
 		{ u"remember"_q, &Agent::remember },
 		{ u"forget"_q, &Agent::forget },
 		{ u"describe_chat"_q, &Agent::describeChat },
+		{ u"search_memory"_q, &Agent::searchMemory },
+		{ u"day_digest"_q, &Agent::dayDigest },
 		{ u"set_auto_reply"_q, &Agent::setAutoReply },
 	};
 	const auto i = methods.find(call.name);
@@ -734,9 +760,31 @@ void Agent::describeChat(const QJsonObject &arguments, Done done) {
 	Memory::SetDescription(
 		_session,
 		peer->id,
-		arguments.value(u"text"_q).toString().left(2000));
+		arguments.value(u"text"_q).toString().left(2000),
+		std::nullopt,
+		true);
 	say(u"Обновил описание чата"_q, u"Updated the chat's description"_q);
 	done(u"Saved the description of chat_id %1."_q.arg(ChatId(peer->id)));
+}
+
+void Agent::searchMemory(const QJsonObject &arguments, Done done) {
+	say(u"Вспоминаю"_q, u"Looking in my memory"_q);
+	done(Memory::Search(_session, StringArgument(arguments, u"query"_q)));
+}
+
+void Agent::dayDigest(const QJsonObject &arguments, Done done) {
+	say(u"Собираю новое по чатам"_q, u"Gathering what is new"_q);
+	const auto hours = LimitArgument(
+		arguments,
+		u"hours"_q,
+		kDigestHours,
+		kMaxDigestHours);
+	const auto alive = this->alive();
+	CollectDigest(_session, hours, [=](QString text) {
+		if (alive()) {
+			done(text);
+		}
+	});
 }
 
 void Agent::setAutoReply(const QJsonObject &arguments, Done done) {
