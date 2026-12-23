@@ -100,7 +100,7 @@ void BuildFeatures(Settings::Builder::SectionBuilder &builder) {
 	add(
 		u"chats"_q,
 		st::menuIconChatBubble,
-		Text(u"Закрепы и удаление"_q, u"Pins and Deletion"_q),
+		Text(u"Чаты"_q, u"Chats"_q),
 		[=] { controller->show(Box(ChatsBox)); });
 	add(
 		u"archive"_q,

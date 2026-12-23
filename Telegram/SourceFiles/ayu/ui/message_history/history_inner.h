@@ -304,7 +304,8 @@ private:
 	void paintEmpty(Painter &p, not_null<const Ui::ChatStyle*> st);
 	void addMessages(
 		Direction direction,
-		const std::vector<AyuMessageBase> &messages);
+		const std::vector<AyuMessageBase> &messages,
+		bool lastIsExtra);
 	Element *viewForItem(const HistoryItem *item);
 	[[nodiscard]] bool myView(not_null<const Element*> view) const;
 

@@ -95,6 +95,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "realgram/realgram_pins.h"
+#include "realgram/realgram_timed.h"
 #include "mainwidget.h"
 #include "mtproto/mtproto_config.h"
 #include "settings/sections/settings_premium.h"
@@ -1549,6 +1550,9 @@ void ApiWrap::markContentsRead(
 		QVector<MTPint>>();
 	markedIds.reserve(items.size());
 	for (const auto &item : items) {
+		if (RealGram::TimedMedia::Keeps(item)) {
+			continue;
+		}
 		const auto passthrough = (item->isUnreadMention()
 				|| item->hasUnreadReaction())
 			&& !item->isUnreadMedia();
@@ -1587,6 +1591,9 @@ void ApiWrap::markContentsRead(
 }
 
 void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
+	if (RealGram::TimedMedia::Keeps(item)) {
+		return;
+	}
 	const auto passthrough = (item->isUnreadMention()
 			|| item->hasUnreadReaction())
 		&& !item->isUnreadMedia();

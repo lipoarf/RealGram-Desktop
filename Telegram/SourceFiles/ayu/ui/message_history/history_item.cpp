@@ -23,6 +23,7 @@
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
+#include "realgram/realgram_edited.h"
 #include "ui/text/text_utilities.h"
 #include "ui/basic_click_handlers.h"
 
@@ -76,6 +77,7 @@ void GenerateItems(
 	not_null<HistoryView::ElementDelegate*> delegate,
 	not_null<History*> history,
 	const AyuMessageBase &message,
+	const AyuMessageBase *previousVersion,
 	Fn<void(OwnedItem item, TimeId sentDate, MsgId)> callback) {
 	const auto owner = &history->owner();
 	const auto from = [&]() -> PeerData* {
@@ -129,6 +131,21 @@ void GenerateItems(
 	textAndEntities.entities = Api::EntitiesFromMTP(
 		&history->session(),
 		entities.v);
+	if (previousVersion) {
+		const auto added = RealGram::FindAdded(
+			QString::fromStdString(previousVersion->text),
+			textAndEntities.text);
+		if (added) {
+			auto &list = textAndEntities.entities;
+			const auto i = ranges::find_if(list, [&](const auto &entity) {
+				return entity.offset() >= added.from;
+			});
+			list.insert(i, EntityInText(
+				EntityType::Underline,
+				added.from,
+				added.till - added.from));
+		}
+	}
 	addSimpleTextMessage(std::move(textAndEntities));
 }
 

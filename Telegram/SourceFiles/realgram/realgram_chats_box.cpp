@@ -10,6 +10,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/realgram_icons.h"
 #include "realgram/realgram_pins.h"
 #include "realgram/realgram_text.h"
+#include "realgram/realgram_timed.h"
 #include "realgram/realgram_ui.h"
 #include "ui/layers/generic_box.h"
 #include "ui/wrap/vertical_layout.h"
@@ -29,10 +30,10 @@ void ChatsBox(not_null<Ui::GenericBox*> box) {
 		[=] { box->closeBox(); });
 	const auto container = box->verticalLayout();
 	AddHero(container, Colors::Blue(), st::menuIconChatBubble, Text(
-		u"Закрепляйте сколько угодно чатов и сообщайте собеседнику, что "
-			"удалённое сохранилось."_q,
-		u"Pin as many chats as you like, and let people know that what they "
-			"deleted was kept."_q));
+		u"Закрепляйте сколько угодно чатов, открывайте одноразовые фото ещё "
+			"раз и сообщайте, что удалённое сохранилось."_q,
+		u"Pin as many chats as you like, open view-once photos again, and "
+			"let people know that what they deleted was kept."_q));
 	AddSwitch(
 		container,
 		Text(u"Закрепы без лимита"_q, u"Unlimited Pinned Chats"_q),
@@ -41,6 +42,21 @@ void ChatsBox(not_null<Ui::GenericBox*> box) {
 	AddFooter(container, Text(
 		u"Чаты сверх лимита Telegram закрепляются на этом компьютере."_q,
 		u"Chats past Telegram's limit are pinned on this computer."_q));
+
+	AddSwitch(
+		container,
+		Text(
+			u"Одноразовые медиа без таймера"_q,
+			u"Self-Destructing Media Stays"_q),
+		TimedMedia::Kept(),
+		[](bool value) { TimedMedia::SetKept(value); });
+	AddFooter(container, Text(
+		u"Фото и видео «просмотр один раз» и с таймером открываются сколько "
+			"угодно раз, отправитель не узнаёт об открытии. Сообщить ему "
+			"можно самому: правая кнопка мыши по сообщению."_q,
+		u"View-once and timed photos and videos open as often as you like, "
+			"and the sender is not told. You can tell them yourself: "
+			"right-click the message."_q));
 
 	AddHeader(container, Text(
 		u"Сообщение об удалении"_q,

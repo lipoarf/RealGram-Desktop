@@ -210,6 +210,8 @@ set(ayugram_files
         realgram/realgram_deletion.h
         realgram/realgram_edit_box.cpp
         realgram/realgram_edit_box.h
+        realgram/realgram_edited.cpp
+        realgram/realgram_edited.h
         realgram/realgram_effects.cpp
         realgram/realgram_effects.h
         realgram/realgram_features.cpp
@@ -252,6 +254,8 @@ set(ayugram_files
         realgram/realgram_text.h
         realgram/realgram_themes_box.cpp
         realgram/realgram_themes_box.h
+        realgram/realgram_timed.cpp
+        realgram/realgram_timed.h
         realgram/realgram_translation_box.cpp
         realgram/realgram_translation_box.h
         realgram/realgram_ui.cpp

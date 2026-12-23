@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "realgram/realgram_timed.h"
 #include "main/main_session_settings.h"
 #include "media/audio/media_audio.h"
 #include "menu/menu_ttl_validator.h"
@@ -3152,7 +3153,8 @@ void HistoryItem::clearMediaAsExpired() {
 		return;
 	}
 	const auto &settings = AyuSettings::getInstance();
-	if (settings.saveDeletedMessages() && isIncomingUnreadMedia()) {
+	if ((settings.saveDeletedMessages() && isIncomingUnreadMedia())
+		|| RealGram::TimedMedia::Keeps(this)) {
 		return;
 	}
 	unarmMediaDestroy();

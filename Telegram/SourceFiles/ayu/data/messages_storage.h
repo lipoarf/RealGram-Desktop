@@ -19,6 +19,9 @@ void addEditedMessage(not_null<HistoryItem*> item);
 [[nodiscard]] bool hasRevisions(not_null<HistoryItem*> item);
 void removeEditedMessage(ID fakeId);
 
+// The message as it is now, newer than all its kept versions.
+[[nodiscard]] AyuMessageBase currentVersion(not_null<HistoryItem*> item);
+
 void addDeletedMessage(not_null<HistoryItem*> item);
 [[nodiscard]] std::vector<AyuMessageBase> getDeletedMessages(
 	not_null<PeerData*> peer,

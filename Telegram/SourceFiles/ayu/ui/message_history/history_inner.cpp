@@ -837,17 +837,26 @@ void InnerWidget::preloadMore(Direction direction) {
 
 	const auto weak = base::make_weak(this);
 
-	crl::async([=] {
+	auto current = std::vector<AyuMessageBase>();
+	if (edited && _items.empty()) {
+		current.push_back(AyuMessages::currentVersion(item));
+	}
+
+	crl::async([=, current = std::move(current)] {
 		auto messages = std::vector<AyuMessageBase>();
 		if (edited) {
+			// One more than shown: the last one shown is compared to it.
 			const auto list = AyuDatabase::getEditedMessages(
 				userId,
 				dialogId,
 				editedId,
 				minId,
 				maxId,
-				perPage);
-			messages.assign(list.begin(), list.end());
+				perPage + 1);
+			if (!list.empty()) {
+				messages = current;
+			}
+			messages.insert(messages.end(), list.begin(), list.end());
 		} else {
 			const auto list = AyuDatabase::getDeletedMessages(
 				userId,
@@ -869,14 +878,17 @@ void InnerWidget::preloadMore(Direction direction) {
 				: _loadingDown;
 			loadingFlagRef = false;
 
-			addMessages(direction, messages);
+			const auto extra = edited
+				&& (int(messages.size()) > perPage + int(current.size()));
+			addMessages(direction, messages, extra);
 		});
 	});
 }
 
 void InnerWidget::addMessages(
 		Direction direction,
-		const std::vector<AyuMessageBase> &messages) {
+		const std::vector<AyuMessageBase> &messages,
+		bool lastIsExtra) {
 	const auto up = (direction == Direction::Up);
 	if (messages.empty()) {
 		(up ? _upLoaded : _downLoaded) = true;
@@ -891,7 +903,13 @@ void InnerWidget::addMessages(
 	auto &addToItems = up ? _items : newItemsForDownDirection;
 	addToItems.reserve(oldItemsCount + messages.size() * 2);
 
-	for (const auto &message : messages) {
+	const auto shown = int(messages.size()) - (lastIsExtra ? 1 : 0);
+	for (auto index = 0; index != shown; ++index) {
+		const auto &message = messages[index];
+		const auto previousVersion = (_itemId
+			&& (index + 1 < int(messages.size())))
+			? &messages[index + 1]
+			: nullptr;
 		const auto id = _itemId
 			? message.fakeId // viewing edited history
 			: ID(message.messageId); // viewing deleted messages
@@ -916,6 +934,7 @@ void InnerWidget::addMessages(
 			this,
 			_history,
 			message,
+			previousVersion,
 			addOne);
 		if (count > 1) {
 			// Reverse the inner order of the added messages, because we load messages

@@ -16,6 +16,9 @@
 #include "history/history_item.h"
 #include "history/history_item_components.h"
 #include "main/main_session.h"
+#include "realgram/realgram_text.h"
+
+#include <limits>
 
 namespace AyuMessages {
 namespace {
@@ -119,6 +122,17 @@ std::vector<AyuMessageBase> getEditedMessages(
 		minId,
 		maxId,
 		totalLimit));
+}
+
+AyuMessageBase currentVersion(not_null<HistoryItem*> item) {
+	auto result = AyuMessageBase();
+	Map(item, result);
+	result.fakeId = std::numeric_limits<ID>::max();
+	result.entityCreateDate = result.editDate;
+	result.postAuthor = RealGram::Text(
+		u"сейчас"_q,
+		u"now"_q).toStdString();
+	return result;
 }
 
 bool hasRevisions(not_null<HistoryItem*> item) {
