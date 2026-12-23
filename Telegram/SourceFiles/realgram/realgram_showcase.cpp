@@ -19,6 +19,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "main/main_account.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
+#include "main/main_session_settings.h"
 #include "mainwindow.h"
 #include "realgram/realgram_recap.h"
 #include "ui/ui_utility.h"

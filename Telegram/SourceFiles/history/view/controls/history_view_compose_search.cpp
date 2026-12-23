@@ -890,6 +890,8 @@ public:
 	void hideAnimated();
 	void setInnerFocus();
 	void setQuery(const QString &query);
+	[[nodiscard]] QRect headerGeometry() const;
+	[[nodiscard]] rpl::producer<QRect> headerGeometryValue() const;
 	void setTopMsgId(MsgId topMsgId);
 	void setSearchFilter(Api::SearchFilter filter);
 	void setCalendarChat(const Dialogs::Key &chat);

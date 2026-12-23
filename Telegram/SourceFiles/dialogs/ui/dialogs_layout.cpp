@@ -509,11 +509,12 @@ void PaintRow(
 	if (swipeTranslation) {
 		p.translate(swipeMirrored ? swipeTranslation : -swipeTranslation, 0);
 	}
+	const QBrush &highlight = bg;
 	RealGram::Islands::FillRow(
 		p,
 		geometry,
 		context.currentBg,
-		(context.active || context.selected) ? &bg : nullptr);
+		(context.active || context.selected) ? &highlight : nullptr);
 	if (!(flags & Flag::TopicJumpRipple)) {
 		auto ripple = context.active
 			? st::dialogsRippleBgActive
