@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "realgram/islands/islands.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/chat/chat_theme.h"
 #include "ui/chat/message_bubble.h"
@@ -271,9 +272,10 @@ void ChooseThemeController::init(rpl::producer<QSize> outer) {
 	std::move(
 		outer
 	) | rpl::on_next([=](QSize outer) {
-		_wrap->resizeToWidth(outer.width());
-		_wrap->move(0, outer.height() - _wrap->height());
-		const auto line = st::lineWidth;
+		const auto side = RealGram::Islands::Inner();
+		_wrap->resizeToWidth(outer.width() - 2 * side);
+		_wrap->move(side, outer.height() - side - _wrap->height());
+		const auto line = side ? 0 : st::lineWidth;
 		_topShadow->setGeometry(0, _wrap->y() - line, outer.width(), line);
 	}, lifetime());
 

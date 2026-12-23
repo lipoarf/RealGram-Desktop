@@ -57,3 +57,33 @@ jobs:
           if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
           if ($failed) { exit 1 }
           exit 0
+
+      - name: Take its pictures
+        if: always()
+        shell: powershell
+        run: |
+          # The account in them is made up, so nothing may ask Telegram about it.
+          $exe = (Resolve-Path app\RealGram.exe).Path
+          New-NetFirewallRule -DisplayName "No network for RealGram" -Direction Outbound -Program $exe -Action Block | Out-Null
+          New-Item -ItemType Directory -Force show, pictures | Out-Null
+          Copy-Item app\* show -Recurse -Force -Exclude tdata, log.txt
+          $exe = (Resolve-Path show\RealGram.exe).Path
+          New-NetFirewallRule -DisplayName "No network for the pictures" -Direction Outbound -Program $exe -Action Block | Out-Null
+          $env:REALGRAM_SHOWCASE = (Resolve-Path pictures).Path
+          $folder = (Resolve-Path show).Path
+          $process = Start-Process -FilePath $exe -ArgumentList '-many', '-workdir', "`"$folder`"" -WorkingDirectory $folder -PassThru
+          $done = $process.WaitForExit(120000)
+          "Finished: $done, code $($process.ExitCode)"
+          if (-not $done) { Stop-Process -Id $process.Id -Force }
+          Get-ChildItem pictures | Format-Table Name, Length
+          Get-ChildItem $folder -Recurse -Filter log.txt -ErrorAction SilentlyContinue | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 80 }
+          exit 0
+
+      - name: Give the pictures
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Pictures
+          path: pictures
+          retention-days: 3
+          if-no-files-found: warn

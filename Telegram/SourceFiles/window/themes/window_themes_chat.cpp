@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "main/main_session.h"
 #include "mainwindow.h"
+#include "realgram/islands/islands.h"
 #include "ui/chat/chat_theme.h"
 #include "ui/style/style_palette_colorizer.h"
 #include "window/themes/window_theme.h"
@@ -310,7 +311,8 @@ std::unique_ptr<Preview> PreviewFromChatTheme(
 		result->instance.palette);
 	auto &cache = result->instance.cached;
 	cache.colors = result->instance.palette.save();
-	cache.paletteChecksum = style::palette::Checksum();
+	cache.paletteChecksum = style::palette::Checksum()
+		+ (RealGram::Islands::EnabledAfterRestart() ? 1 : 0);
 	cache.contentChecksum = base::crc32(
 		result->object.content.constData(),
 		result->object.content.size());

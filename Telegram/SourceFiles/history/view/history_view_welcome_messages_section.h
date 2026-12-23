@@ -42,6 +42,10 @@ namespace Window {
 class SessionController;
 } // namespace Window
 
+namespace RealGram::Islands {
+class ChatFrames;
+} // namespace RealGram::Islands
+
 namespace HistoryView {
 
 class Element;
@@ -245,6 +249,7 @@ private:
 	QPointer<ListWidget> _inner;
 	object_ptr<TopBarWidget> _topBar;
 	object_ptr<Ui::PlainShadow> _topBarShadow;
+	std::unique_ptr<RealGram::Islands::ChatFrames> _islands;
 	std::unique_ptr<ComposeControls> _composeControls;
 	QPointer<SendFilesBox> _sendFilesBox;
 	bool _skipScrollEvent = false;

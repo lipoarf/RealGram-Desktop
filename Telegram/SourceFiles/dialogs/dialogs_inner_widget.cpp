@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lottie/lottie_icon.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "realgram/islands/islands.h"
 #include "mainwindow.h"
 #include "menu/menu_mark_as_read.h"
 #include "menu/menu_sponsored.h"
@@ -2107,13 +2108,14 @@ void InnerWidget::paintPeerSearchResult(
 		not_null<const PeerSearchResult*> result,
 		const Ui::PaintContext &context) {
 	QRect fullRect(0, 0, context.width, st::dialogsRowHeight);
-	p.fillRect(
+	const auto highlight = QBrush(context.active
+		? st::dialogsBgActive
+		: st::dialogsBgOver);
+	RealGram::Islands::FillRow(
+		p,
 		fullRect,
-		(context.active
-			? st::dialogsBgActive
-			: context.selected
-			? st::dialogsBgOver
-			: currentBg()));
+		currentBg(),
+		(context.active || context.selected) ? &highlight : nullptr);
 	if (!context.active) {
 		result->row.paintRipple(p, 0, 0, context.width);
 	}

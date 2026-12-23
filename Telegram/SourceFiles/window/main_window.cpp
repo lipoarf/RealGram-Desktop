@@ -29,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwidget.h" // session->content()->windowShown().
 #include "platform/platform_specific.h"
 #include "platform/platform_window_title.h"
+#include "realgram/islands/islands.h"
 #include "storage/localstorage.h"
 #include "tray.h"
 #include "ui/boxes/confirm_box.h"
@@ -953,7 +954,11 @@ void MainWindow::updateControlsGeometry() {
 	auto bodyTop = inner.y();
 	auto bodyWidth = inner.width();
 	if (_titleShadow) {
-		_titleShadow->setGeometry(inner.x(), bodyTop, inner.width(), st::lineWidth);
+		_titleShadow->setGeometry(
+			inner.x(),
+			bodyTop,
+			inner.width(),
+			RealGram::Islands::Enabled() ? 0 : st::lineWidth);
 	}
 	if (_outdated) {
 		Ui::SendPendingMoveResizeEvents(_outdated.data());

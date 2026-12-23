@@ -15,6 +15,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "data/data_user.h"
 #include "history/history.h"
 #include "main/main_session.h"
+#include "realgram/islands/islands_layer.h"
 #include "realgram/realgram_glyphs.h"
 #include "realgram/realgram_text.h"
 #include "realgram/realgram_ui.h"
@@ -184,6 +185,7 @@ RecapLayer::RecapLayer(Controller controller)
 , _counter(Counter::Of(&controller->session()))
 , _previousLook(CoverLook())
 , _animation([=](crl::time) { tick(); return true; }) {
+	Islands::MarkSeeThrough(this);
 	setMouseTracking(true);
 	setFocusPolicy(Qt::StrongFocus);
 	setAccessibleName(RecapTitle());

@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_account.h" // Account::local.
 #include "main/main_domain.h" // Domain::activeSessionValue.
 #include "main/main_session.h"
+#include "realgram/islands/islands.h"
 #include "mainwidget.h"
 #include "platform/platform_specific.h"
 #include "storage/file_upload.h"
@@ -404,7 +405,8 @@ bool LoadTheme(
 		} else {
 			cache->colors = style::main_palette::save();
 		}
-		cache->paletteChecksum = style::palette::Checksum();
+		cache->paletteChecksum = style::palette::Checksum()
+			+ (RealGram::Islands::EnabledAfterRestart() ? 1 : 0);
 		cache->contentChecksum = base::crc32(content.constData(), content.size());
 	}
 	return true;
@@ -413,7 +415,9 @@ bool LoadTheme(
 bool InitializeFromCache(
 		const QByteArray &content,
 		const Cached &cache) {
-	if (cache.paletteChecksum != style::palette::Checksum()) {
+	// Islands change some colours of any theme, and they are cached as well.
+	if (cache.paletteChecksum != style::palette::Checksum()
+		+ (RealGram::Islands::EnabledAfterRestart() ? 1 : 0)) {
 		return false;
 	}
 	if (cache.contentChecksum != base::crc32(content.constData(), content.size())) {
@@ -1450,7 +1454,8 @@ void KeepFromEditor(
 	auto &cache = saved.cache;
 	auto &object = saved.object;
 	cache.colors = style::main_palette::save();
-	cache.paletteChecksum = style::palette::Checksum();
+	cache.paletteChecksum = style::palette::Checksum()
+		+ (RealGram::Islands::Enabled() ? 1 : 0);
 	cache.contentChecksum = base::crc32(content.constData(), content.size());
 	cache.background = themeParsed.background;
 	cache.tiled = themeParsed.tiled;

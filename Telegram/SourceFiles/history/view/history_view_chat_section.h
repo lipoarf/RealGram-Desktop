@@ -75,6 +75,10 @@ class Autocomplete;
 struct Contact;
 } // namespace Support
 
+namespace RealGram::Islands {
+class ChatFrames;
+} // namespace RealGram::Islands
+
 namespace HistoryView {
 
 namespace Controls {
@@ -335,6 +339,7 @@ private:
 	void unreadCountUpdated();
 	void updateInnerVisibleArea();
 	void updateControlsGeometry();
+	void updateIslands();
 	void updateAdaptiveLayout();
 	void saveHistoryScrollState(const ListMemento &state);
 	void saveState(not_null<ChatMemento*> memento);
@@ -574,6 +579,7 @@ private:
 	QPointer<ListWidget> _inner;
 	object_ptr<TopBarWidget> _topBar;
 	object_ptr<Ui::PlainShadow> _topBarShadow;
+	std::unique_ptr<RealGram::Islands::ChatFrames> _islands;
 	object_ptr<Ui::InnerDropdown> _membersDropdown = { nullptr };
 	base::Timer _membersDropdownShowTimer;
 	std::unique_ptr<HistoryView::PaidReactionToast> _paidReactionToast;
@@ -631,6 +637,8 @@ private:
 	int _lastScrollTop = 0;
 	int _scrollTopDelta = 0;
 	int _composeControlsTop = 0;
+	QRect _bottomIsland;
+	bool _islandsOverSearch = false;
 	crl::time _lastUserScrolled = 0;
 
 	bool _choosingAttach = false;

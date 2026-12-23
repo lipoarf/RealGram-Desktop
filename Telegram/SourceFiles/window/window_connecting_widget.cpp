@@ -274,7 +274,7 @@ void ConnectionState::createWidget() {
 		_parent->heightValue(),
 		_bottomSkip.value()
 	) | rpl::on_next([=](float64 visible, int height, int skip) {
-		_widget->moveToLeft(0, anim::interpolate(
+		_widget->moveToLeft(_leftSkip, anim::interpolate(
 			height - st::connectingMargin.top(),
 			height - _widget->height() - skip,
 			visible));
@@ -308,6 +308,10 @@ void ConnectionState::setForceHidden(bool hidden) {
 	if (_widget) {
 		_widget->setVisible(!hidden);
 	}
+}
+
+void ConnectionState::setLeftSkip(int skip) {
+	_leftSkip = skip;
 }
 
 void ConnectionState::setBottomSkip(int skip) {

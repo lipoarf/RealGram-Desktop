@@ -131,6 +131,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_service_message.h"
 #include "history/view/history_view_sticker_toast.h"
 #include "history/view/history_view_subsection_tabs.h"
+#include "realgram/islands/islands.h"
+#include "realgram/islands/islands_chat.h"
 #include "history/view/history_view_top_bar_widget.h"
 #include "history/view/history_view_translate_bar.h"
 #include "history/history.h"
@@ -1387,6 +1389,10 @@ HistoryWidget::HistoryWidget(
 
 	setupScheduledToggle();
 	setupSendAsToggle();
+	_islands = RealGram::Islands::ChatFrames::Create(
+		this,
+		this->controller(),
+		[=] { return this->controller()->currentChatTheme().get(); });
 	orderWidgets();
 	setupComposeStash();
 	setupShortcuts();
@@ -2519,6 +2525,12 @@ void HistoryWidget::orderWidgets() {
 		_subsectionTabs->raise();
 	}
 	_topShadow->raise();
+	if (_islands) {
+		_islands->raise();
+		if (_voiceRecordBar->isActive()) {
+			_voiceRecordBar->orderControls();
+		}
+	}
 	if (_autocomplete) {
 		_autocomplete->raise();
 	}
@@ -4622,6 +4634,9 @@ void HistoryWidget::updateControlsVisibility() {
 		}
 	};
 
+	const auto islands = gsl::finally([&] {
+		updateIslands();
+	});
 	if (!_showAnimation) {
 		_topShadow->setVisible(_peer != nullptr);
 		_topBar->setVisible(_peer != nullptr);
@@ -7000,6 +7015,7 @@ void HistoryWidget::finishAnimating() {
 	_topShadow->setVisible(_peer != nullptr);
 	_topBar->setVisible(_peer != nullptr);
 	_cornerButtons.finishAnimations();
+	updateIslands();
 }
 
 void HistoryWidget::chooseAttach(
@@ -7100,10 +7116,11 @@ void HistoryWidget::mouseMoveEvent(QMouseEvent *e) {
 
 void HistoryWidget::updateOverStates(QPoint pos) {
 	const auto isReadyToForward = readyToForward();
+	const auto side = RealGram::Islands::Inner();
 	const auto detailsRect = QRect(
-		0,
+		side,
 		_field->y() - st::historySendPadding - st::historyReplyHeight,
-		width() - _fieldBarCancel->width(),
+		width() - 2 * side - _fieldBarCancel->width(),
 		st::historyReplyHeight);
 	const auto hasWebPage = !!_previewDrawPreview;
 	const auto inDetails = detailsRect.contains(pos)
@@ -7670,6 +7687,13 @@ void HistoryWidget::switchToSearch(QString query) {
 
 		update();
 		setInnerFocus();
+		if (_islands) {
+			_islands->raise();
+			_composeSearch->headerGeometryValue(
+			) | rpl::on_next([=] {
+				updateIslands();
+			}, _composeSearch->lifetime());
+		}
 
 		using Activation = HistoryView::ComposeSearch::Activation;
 		_composeSearch->activations(
@@ -7849,7 +7873,9 @@ void HistoryWidget::showMembersDropdown() {
 		_membersDropdown->resizeToWidth(st::membersInnerWidth);
 
 		_membersDropdown->setMaxHeight(countMembersDropdownHeightMax());
-		_membersDropdown->moveToLeft(0, _topBar->height());
+		_membersDropdown->moveToLeft(
+			RealGram::Islands::Inner(),
+			_topBar->bottomNoMargins());
 		_membersDropdown->setHiddenCallback([this] {
 			_membersDropdown.destroyDelayed();
 		});
@@ -8127,14 +8153,20 @@ void HistoryWidget::updateSendAsFileGeometry() {
 void HistoryWidget::moveFieldControls() {
 	const auto &settings = AyuSettings::getInstance();
 
+	const auto side = RealGram::Islands::Inner();
+	const auto innerWidth = width() - 2 * side;
 	auto keyboardHeight = 0;
-	auto bottom = height();
+	auto bottom = height() - side;
 	auto maxKeyboardHeight = computeMaxFieldHeight() - fieldHeight();
-	_keyboard->resizeToWidth(width(), maxKeyboardHeight);
+	_keyboard->resizeToWidth(innerWidth, maxKeyboardHeight);
 	if (_kbShown) {
 		keyboardHeight = std::min(_keyboard->height(), maxKeyboardHeight);
 		bottom -= keyboardHeight;
-		_kbScroll->setGeometryToLeft(0, bottom, width(), keyboardHeight);
+		_kbScroll->setGeometryToLeft(
+			side,
+			bottom,
+			innerWidth,
+			keyboardHeight);
 	}
 
 // (_botMenu) (_attachToggle|_replaceMedia) (_sendAs) ---- _inlineResults ------------------------------ _tabbedPanel ------ _fieldBarCancel
@@ -8142,7 +8174,7 @@ void HistoryWidget::moveFieldControls() {
 // (_botStart|_unblock|_joinChannel|_muteUnmute|_reportMessages)
 
 	auto buttonsBottom = bottom - _attachToggle->height();
-	auto left = st::historySendRight;
+	auto left = side + st::historySendRight;
 	if (_botMenu) {
 		const auto skip = st::historyBotMenuSkip;
 		_botMenu->moveToLeft(left + skip, buttonsBottom + skip);
@@ -8167,9 +8199,9 @@ void HistoryWidget::moveFieldControls() {
 			left,
 			bottom - fieldHeight() - st::historySendPadding);
 	}
-	auto right = st::historySendRight;
+	auto right = side + st::historySendRight;
 	_send->moveToRight(right, buttonsBottom); right += _send->width();
-	_voiceRecordBar->moveToLeft(0, bottom - _voiceRecordBar->height());
+	_voiceRecordBar->moveToLeft(side, bottom - _voiceRecordBar->height());
 	_tabbedSelectorToggle->moveToRight(right, buttonsBottom);
 	_botKeyboardHide->moveToRight(right, buttonsBottom);
 	right += (settings.showEmojiButtonInMessageField()
@@ -8212,24 +8244,24 @@ void HistoryWidget::moveFieldControls() {
 	updateDiscardRichDraftGeometry();
 
 	_fieldBarCancel->moveToRight(
-		0,
+		side,
 		_field->y() - st::historySendPadding - _fieldBarCancel->height());
 	if (_inlineResults) {
 		_inlineResults->moveBottom(_field->y() - st::historySendPadding);
 	}
 	if (_tabbedPanel) {
-		_tabbedPanel->moveBottomRight(buttonsBottom, width());
+		_tabbedPanel->moveBottomRight(buttonsBottom, width() - side);
 	}
 	if (_attachBotsMenu) {
 		_attachBotsMenu->moveToLeft(
-			0,
+			side,
 			buttonsBottom - _attachBotsMenu->height());
 	}
 
 	const auto fullWidthButtonRect = myrtlrect(
-		0,
+		side,
 		bottom - _botStart->height(),
-		width(),
+		innerWidth,
 		_botStart->height());
 	_botStart->setGeometry(fullWidthButtonRect);
 	_unblock->setGeometry(fullWidthButtonRect);
@@ -8240,13 +8272,71 @@ void HistoryWidget::moveFieldControls() {
 	if (_sendRestriction) {
 		_sendRestriction->setGeometry(fullWidthButtonRect);
 	}
+	updateIslands();
+}
+
+int HistoryWidget::bottomControlsHeight() const {
+	if (isChoosingTheme()) {
+		return _chooseTheme->height();
+	} else if (!editingMessage()
+		&& (isSearching()
+			|| isBlocked()
+			|| isBotStart()
+			|| isJoinChannel()
+			|| isMuteUnmute()
+			|| isReportMessages())) {
+		return _unblock->height();
+	}
+	auto result = 0;
+	if (editingMessage() || _canSendMessages) {
+		result += fieldHeight() + 2 * st::historySendPadding;
+	} else if (_sendRestriction) {
+		result += _sendRestriction->height();
+	}
+	if (_editMsgId
+		|| replyTo()
+		|| readyToForward()
+		|| _previewDrawPreview
+		|| _suggestOptions) {
+		result += st::historyReplyHeight;
+	}
+	if (_kbShown) {
+		result += _kbScroll->height();
+	}
+	return result;
+}
+
+void HistoryWidget::updateIslands() {
+	if (!_islands) {
+		return;
+	}
+	const auto shown = _history && !_showAnimation;
+	if (shown) {
+		using Place = RealGram::Islands::ChatFrames::Place;
+		const auto side = RealGram::Islands::Inner();
+		const auto innerWidth = width() - 2 * side;
+		_islands->place(Place::Header, _composeSearch
+			? _composeSearch->headerGeometry()
+			: _topBar->geometry());
+		_islands->place(Place::Bars, _topBars->geometry());
+		_islands->place(Place::Tabs, _subsectionTabs
+			? _subsectionTabs->geometry()
+			: QRect());
+		const auto controls = bottomControlsHeight();
+		_islands->place(Place::Composer, controls
+			? QRect(side, height() - side - controls, innerWidth, controls)
+			: QRect());
+		_islands->placeMessages(_scroll->geometry());
+	}
+	_islands->setVisible(shown);
 }
 
 void HistoryWidget::updateFieldSize() {
 	const auto &settings = AyuSettings::getInstance();
 
 	const auto kbShowShown = _history && !_kbShown && _keyboard->hasMarkup();
-	auto fieldWidth = width()
+	const auto innerWidth = width() - 2 * RealGram::Islands::Inner();
+	auto fieldWidth = innerWidth
 		- ((_replaceMedia || settings.showAttachButtonInMessageField())
 			? _attachToggle->width()
 			: 0)
@@ -8289,7 +8379,7 @@ void HistoryWidget::updateFieldSize() {
 	}
 
 	if (_fieldDisabled) {
-		_fieldDisabled->resize(width(), st::historySendSize.height());
+		_fieldDisabled->resize(innerWidth, st::historySendSize.height());
 	}
 	if (_field->width() != fieldWidth) {
 		_field->resize(fieldWidth, _field->height());
@@ -8857,21 +8947,27 @@ void HistoryWidget::resizeEvent(QResizeEvent *e) {
 
 void HistoryWidget::updateControlsGeometry() {
 	const auto width = this->width();
+	const auto side = RealGram::Islands::Inner();
 
-	_topBar->resizeToWidth(width);
-	_topBar->moveToLeft(0, 0);
+	_topBar->resizeToWidth(width - 2 * side);
+	_topBar->moveToLeft(side, side);
 
-	const auto tabsLeftSkip = _subsectionTabs
+	auto tabsLeftSkip = _subsectionTabs
 		? _subsectionTabs->leftSkip()
 		: 0;
-	const auto innerWidth = width - tabsLeftSkip;
+	if (tabsLeftSkip) {
+		tabsLeftSkip += side;
+	}
+	auto tabsTopSkip = _subsectionTabs ? _subsectionTabs->topSkip() : 0;
+	if (tabsTopSkip) {
+		tabsTopSkip += side;
+	}
+	const auto innerWidth = width - tabsLeftSkip - 2 * side;
 
-	_voiceRecordBar->resizeToWidth(width);
+	_voiceRecordBar->resizeToWidth(width - 2 * side);
 
 	moveFieldControls();
 
-	_topBars->move(tabsLeftSkip, _topBar->bottomNoMargins()
-		+ (_subsectionTabs ? _subsectionTabs->topSkip() : 0));
 	const auto groupCallTop = 0;
 	if (_groupCallBar) {
 		_groupCallBar->move(0, groupCallTop);
@@ -8910,19 +9006,27 @@ void HistoryWidget::updateControlsGeometry() {
 	const auto contactStatusTop = paysStatusTop
 		+ (_paysStatus ? _paysStatus->bar().height() : 0);
 	if (_contactStatus) {
-		_contactStatus->bar().move(tabsLeftSkip, contactStatusTop);
+		_contactStatus->bar().move(side ? 0 : tabsLeftSkip, contactStatusTop);
 	}
 	const auto businessBotTop = contactStatusTop
 		+ (_contactStatus ? _contactStatus->bar().height() : 0);
 	if (_businessBotStatus) {
-		_businessBotStatus->bar().move(tabsLeftSkip, businessBotTop);
+		_businessBotStatus->bar().move(
+			side ? 0 : tabsLeftSkip,
+			businessBotTop);
 	}
-	const auto scrollAreaTop = _topBars->y()
-		+ businessBotTop
+	const auto barsHeight = businessBotTop
 		+ (_businessBotStatus ? _businessBotStatus->bar().height() : 0);
+	// The bars slide in and out, so what is around them has to as well.
+	_topBars->move(
+		tabsLeftSkip + side,
+		(_topBar->bottomNoMargins()
+			+ tabsTopSkip
+			+ std::min(barsHeight, side)));
+	const auto scrollAreaTop = _topBars->y() + barsHeight;
 	_topBars->resize(
 		innerWidth,
-		scrollAreaTop - _topBars->y() + st::lineWidth);
+		barsHeight + (side ? 0 : st::lineWidth));
 	if (_scroll->y() != scrollAreaTop || _scroll->x() != tabsLeftSkip) {
 		_scroll->moveToLeft(tabsLeftSkip, scrollAreaTop);
 		if (_autocomplete) {
@@ -8959,7 +9063,8 @@ void HistoryWidget::updateControlsGeometry() {
 		topShadowLeft,
 		_topBar->bottomNoMargins(),
 		width - topShadowLeft - topShadowRight,
-		st::lineWidth);
+		side ? 0 : st::lineWidth);
+	updateIslands();
 }
 
 void HistoryWidget::itemRemoved(not_null<const HistoryItem*> item) {
@@ -9184,13 +9289,19 @@ void HistoryWidget::updateHistoryGeometry(
 		return;
 	}
 
+	const auto side = RealGram::Islands::Inner();
+	const auto withSide = [&](int skip) {
+		return skip ? (skip + side) : 0;
+	};
 	const auto newScrollWidth = width()
-		- (_subsectionTabs ? _subsectionTabs->leftSkip() : 0);
-	const auto subsectionTabsTop = _topBar->bottomNoMargins();
+		- withSide(_subsectionTabs ? _subsectionTabs->leftSkip() : 0);
+	const auto subsectionTabsTop = _topBar->bottomNoMargins()
+		+ (_subsectionTabs ? side : 0);
 	auto newScrollHeight = height()
-		- subsectionTabsTop
-		- (_subsectionTabs ? _subsectionTabs->topSkip() : 0)
-		- (_subsectionTabs ? _subsectionTabs->bottomSkip() : 0);
+		- _topBar->bottomNoMargins()
+		- withSide(_subsectionTabs ? _subsectionTabs->topSkip() : 0)
+		- withSide(_subsectionTabs ? _subsectionTabs->bottomSkip() : 0);
+	const auto beforeBars = newScrollHeight;
 	if (_translateBar) {
 		newScrollHeight -= _translateBar->height();
 	}
@@ -9215,33 +9326,8 @@ void HistoryWidget::updateHistoryGeometry(
 	if (_businessBotStatus) {
 		newScrollHeight -= _businessBotStatus->bar().height();
 	}
-	if (isChoosingTheme()) {
-		newScrollHeight -= _chooseTheme->height();
-	} else if (!editingMessage()
-		&& (isSearching()
-			|| isBlocked()
-			|| isBotStart()
-			|| isJoinChannel()
-			|| isMuteUnmute()
-			|| isReportMessages())) {
-		newScrollHeight -= _unblock->height();
-	} else {
-		if (editingMessage() || _canSendMessages) {
-			newScrollHeight -= (fieldHeight() + 2 * st::historySendPadding);
-		} else if (_sendRestriction) {
-			newScrollHeight -= _sendRestriction->height();
-		}
-		if (_editMsgId
-			|| replyTo()
-			|| readyToForward()
-			|| _previewDrawPreview
-			|| _suggestOptions) {
-			newScrollHeight -= st::historyReplyHeight;
-		}
-		if (_kbShown) {
-			newScrollHeight -= _kbScroll->height();
-		}
-	}
+	newScrollHeight -= std::min(beforeBars - newScrollHeight, side)
+		+ withSide(bottomControlsHeight());
 	if (newScrollHeight <= 0) {
 		return;
 	}
@@ -9273,10 +9359,12 @@ void HistoryWidget::updateHistoryGeometry(
 		const auto scrollBottom = _scroll->y() + newScrollHeight;
 		const auto areaHeight = scrollBottom
 			+ tabsBottomSkip
+			- (_subsectionTabs->leftSkip() ? side : 0)
 			- subsectionTabsTop;
 		_subsectionTabs->setBoundingRect(
-			{ 0, subsectionTabsTop, width(), areaHeight });
+			{ side, subsectionTabsTop, width() - 2 * side, areaHeight });
 	}
+	updateIslands();
 	if (_firstLoadRequest) {
 		// The scroll area stays visible (and possibly focused) while the
 		// first messages are being loaded, so its viewport geometry above
@@ -9800,6 +9888,7 @@ int HistoryWidget::computeMaxFieldHeight() const {
 			? st::historyReplyHeight
 			: 0)
 		- (2 * st::historySendPadding)
+		- (3 * RealGram::Islands::Inner())
 		- st::historyReplyHeight; // at least this height for history.
 	return std::min(st::historyComposeFieldMaxHeight, available);
 }
@@ -12007,8 +12096,15 @@ void HistoryWidget::updateField() {
 	rtlupdate(0, fieldAreaTop, width(), height() - fieldAreaTop);
 }
 
-void HistoryWidget::drawField(Painter &p, const QRect &rect) {
+void HistoryWidget::drawField(Painter &p, const QRect &clip) {
 	_repaintFieldScheduled = false;
+
+	// All below is painted as if there was nothing around the field.
+	const auto side = RealGram::Islands::Inner();
+	const auto width = [&] { return this->width() - 2 * side; };
+	const auto rect = clip.translated(-side, 0);
+	p.translate(side, 0);
+	const auto back = gsl::finally([&] { p.translate(-side, 0); });
 
 	auto backy = _field->y() - st::historySendPadding;
 	auto backh = fieldHeight() + 2 * st::historySendPadding;
@@ -12222,6 +12318,9 @@ void HistoryWidget::paintEditHeader(
 		const QRect &rect,
 		int left,
 		int top) const {
+	const auto width = [&] {
+		return this->width() - 2 * RealGram::Islands::Inner();
+	};
 	if (!rect.intersects(
 			myrtlrect(left, top, width() - left, st::normalFont->height))) {
 		return;

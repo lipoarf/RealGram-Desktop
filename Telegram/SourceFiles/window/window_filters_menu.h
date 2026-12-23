@@ -29,6 +29,10 @@ template <typename Widget>
 class SlideWrap;
 } // namespace Ui
 
+namespace RealGram::Islands {
+class Frame;
+} // namespace RealGram::Islands
+
 namespace Window {
 
 class SessionController;
@@ -79,6 +83,7 @@ private:
 	Ui::RpWidget _outer;
 	Ui::SideBarButton _menu;
 	Ui::ScrollArea _scroll;
+	std::unique_ptr<RealGram::Islands::Frame> _island;
 	not_null<Ui::VerticalLayout*> _container;
 	Ui::VerticalLayout *_list = nullptr;
 	std::unique_ptr<Ui::VerticalLayoutReorder> _reorder;

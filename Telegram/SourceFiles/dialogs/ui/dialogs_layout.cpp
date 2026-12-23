@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "lottie/lottie_icon.h"
 #include "main/main_session.h"
+#include "realgram/islands/islands.h"
 #include "storage/localstorage.h"
 #include "support/support_helper.h"
 #include "ui/text/format_values.h"
@@ -508,7 +509,11 @@ void PaintRow(
 	if (swipeTranslation) {
 		p.translate(swipeMirrored ? swipeTranslation : -swipeTranslation, 0);
 	}
-	p.fillRect(geometry, bg);
+	RealGram::Islands::FillRow(
+		p,
+		geometry,
+		context.currentBg,
+		(context.active || context.selected) ? &bg : nullptr);
 	if (!(flags & Flag::TopicJumpRipple)) {
 		auto ripple = context.active
 			? st::dialogsRippleBgActive
@@ -1488,9 +1493,12 @@ void PaintCollapsedRow(
 		const QString &text,
 		int unread,
 		const PaintContext &context) {
-	p.fillRect(
+	const auto over = QBrush(st::dialogsBgOver);
+	RealGram::Islands::FillRow(
+		p,
 		QRect{ 0, 0, context.width, st::dialogsImportantBarHeight },
-		context.selected ? st::dialogsBgOver : context.currentBg);
+		context.currentBg,
+		context.selected ? &over : nullptr);
 
 	row.paintRipple(p, 0, 0, context.width);
 

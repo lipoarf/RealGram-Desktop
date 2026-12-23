@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "realgram/islands/islands.h"
 #include "ui/controls/subsection_tabs_slider.h"
 #include "ui/controls/subsection_tabs_slider_reorder.h"
 #include "ui/effects/ripple_animation.h"
@@ -204,7 +205,7 @@ void SubsectionTabs::setupHorizontal(
 	widget->paintRequest() | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(widget);
 
-		const auto line = st::lineWidth;
+		const auto line = RealGram::Islands::Enabled() ? 0 : st::lineWidth;
 		p.fillRect(
 			clip.intersected(
 				widget->rect().marginsRemoved(
@@ -809,6 +810,9 @@ void SubsectionTabs::setBoundingRect(QRect boundingRect) {
 			boundingRect.width(),
 			st::lineWidth);
 	}
+	if (RealGram::Islands::Enabled()) {
+		_shadow->setGeometry(boundingRect.x(), boundingRect.y(), 0, 0);
+	}
 }
 
 rpl::producer<> SubsectionTabs::layoutRequests() const {
@@ -820,11 +824,18 @@ int SubsectionTabs::leftSkip() const {
 }
 
 int SubsectionTabs::topSkip() const {
-	return _horizontal ? (_horizontal->height() - st::lineWidth) : 0;
+	const auto line = RealGram::Islands::Enabled() ? 0 : st::lineWidth;
+	return _horizontal ? (_horizontal->height() - line) : 0;
 }
 
 int SubsectionTabs::bottomSkip() const {
-	return _bottom ? (_bottom->height() - st::lineWidth) : 0;
+	const auto line = RealGram::Islands::Enabled() ? 0 : st::lineWidth;
+	return _bottom ? (_bottom->height() - line) : 0;
+}
+
+QRect SubsectionTabs::geometry() const {
+	const auto widget = activeWidget();
+	return widget->isHidden() ? QRect() : widget->geometry();
 }
 
 void SubsectionTabs::raise() {

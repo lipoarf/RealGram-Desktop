@@ -19,6 +19,7 @@
 #include "inline_bots/bot_attach_web_view.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "realgram/islands/islands.h"
 #include "realgram/realgram_text.h"
 #include "realgram/realgram_themes_box.h"
 #include "settings/settings_builder.h"
@@ -69,8 +70,29 @@ void BuildThemes(SectionBuilder &builder) {
 			controller->show(Box(RealGram::ThemesBox, controller));
 		},
 	});
+	const auto islands = builder.addButton({
+		.id = u"realgram/islands"_q,
+		.title = rpl::single(RealGram::Text(
+			u"Островки, как на iPhone"_q,
+			u"Islands, as on iPhone"_q)),
+		.icon = { &st::menuIconAsTopics },
+		.toggled = rpl::single(RealGram::Islands::EnabledAfterRestart()),
+	});
+	if (islands) {
+		islands->toggledChanges(
+		) | rpl::on_next([=](bool enabled) {
+			RealGram::Islands::SetEnabledAfterRestart(enabled);
+			if (enabled != RealGram::Islands::Enabled()) {
+				ShowRestartPrompt(controller);
+			}
+		}, islands->lifetime());
+	}
 	builder.addSkip();
-	builder.addDivider();
+	builder.addDividerText(rpl::single(RealGram::Text(
+		u"Список чатов, чат, шапка и поле ввода становятся отдельными "
+		"панелями со скруглёнными углами."_q,
+		u"The chat list, the chat, its header and message field become "
+		"separate panels with rounded corners."_q)));
 	builder.addSkip();
 }
 

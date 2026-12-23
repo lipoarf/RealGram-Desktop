@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "realgram/islands/islands.h"
 #include "ui/effects/show_animation.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
@@ -388,7 +389,7 @@ TopBar::TopBar(
 	}
 	refreshTags();
 
-	moveToLeft(0, 0);
+	moveToLeft(RealGram::Islands::Inner(), RealGram::Islands::Inner());
 
 	parent->geometryValue(
 	) | rpl::on_next([=] {
@@ -508,7 +509,7 @@ void TopBar::refreshTags() {
 			geometry.x(),
 			geometry.y() + geometry.height(),
 			geometry.width(),
-			st::lineWidth);
+			RealGram::Islands::Enabled() ? 0 : st::lineWidth);
 	}, shadow->lifetime());
 
 	_searchTags->selectedChanges(
@@ -721,8 +722,9 @@ BottomBar::BottomBar(not_null<Ui::RpWidget*> parent, bool fastShowChooseFrom)
 	parent->geometryValue(
 	) | rpl::on_next([=](const QRect &r) {
 		const auto height = st::historyComposeButton.height;
-		resize(r.width(), height);
-		moveToLeft(0, r.height() - height);
+		const auto side = RealGram::Islands::Inner();
+		resize(r.width() - 2 * side, height);
+		moveToLeft(side, r.height() - side - height);
 	}, lifetime());
 
 	auto mapSize = rpl::map([=] { return size(); });
@@ -1120,6 +1122,14 @@ void ComposeSearch::Inner::setQuery(const QString &query) {
 	_topBar->setQuery(query);
 }
 
+QRect ComposeSearch::Inner::headerGeometry() const {
+	return _topBar->geometry();
+}
+
+rpl::producer<QRect> ComposeSearch::Inner::headerGeometryValue() const {
+	return _topBar->geometryValue();
+}
+
 void ComposeSearch::Inner::setTopMsgId(MsgId topMsgId) {
 	if (topMsgId) {
 		_apiSearch.disableMigrated();
@@ -1197,6 +1207,14 @@ void ComposeSearch::setInnerFocus() {
 
 void ComposeSearch::setQuery(const QString &query) {
 	_inner->setQuery(query);
+}
+
+QRect ComposeSearch::headerGeometry() const {
+	return _inner->headerGeometry();
+}
+
+rpl::producer<QRect> ComposeSearch::headerGeometryValue() const {
+	return _inner->headerGeometryValue();
 }
 
 void ComposeSearch::setTopMsgId(MsgId topMsgId) {

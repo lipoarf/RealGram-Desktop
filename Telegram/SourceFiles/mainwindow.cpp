@@ -28,6 +28,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "mainwidget.h"
+#include "realgram/islands/islands.h"
+#include "realgram/islands/islands_layer.h"
 #include "settings/settings_intro.h"
 #include "storage/localstorage.h"
 #include "storage/storage_account.h"
@@ -107,6 +109,14 @@ MainWindow::MainWindow(not_null<Window::Controller*> controller)
 	}, lifetime());
 
 	setAttribute(Qt::WA_OpaquePaintEvent);
+
+	if (RealGram::Islands::Enabled()) {
+		bodyWidget()->paintRequest(
+		) | rpl::on_next([=](QRect clip) {
+			auto p = QPainter(bodyWidget());
+			RealGram::Islands::FillBase(p, clip);
+		}, bodyWidget()->lifetime());
+	}
 }
 
 void MainWindow::initHook() {
@@ -637,6 +647,7 @@ bool MainWindow::contentOverlapped(const QRect &globalRect) {
 	return (_main && _main->contentOverlapped(globalRect))
 		|| (_layer
 			&& !Ui::CapturingUnderLayer()
+			&& !RealGram::Islands::SeeThrough(_layer->topShownLayer())
 			&& _layer->contentOverlapped(globalRect));
 }
 

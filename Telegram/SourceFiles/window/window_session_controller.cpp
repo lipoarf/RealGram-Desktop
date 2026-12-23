@@ -102,6 +102,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/stories/media_stories_post.h"
 #include "media/view/media_view_open_common.h"
 #include "passport/passport_form_controller.h"
+#include "realgram/islands/islands.h"
 #include "settings/cloud_password/settings_cloud_password_email_confirm.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/cloud_password/settings_cloud_password_start.h"
@@ -2868,13 +2869,20 @@ int SessionController::dialogsSmallColumnWidth() const {
 int SessionController::minimalThreeColumnWidth() const {
 	return (_hasDialogs ? st::columnMinimalWidthLeft : 0)
 		+ st::columnMinimalWidthMain
+		+ RealGram::Islands::Gap()
 		+ st::columnMinimalWidthThird;
 }
 
 auto SessionController::computeColumnLayout() const -> ColumnLayout {
 	auto layout = Adaptive::WindowLayout::OneColumn;
 
-	auto bodyWidth = widget()->bodyWidget()->width() - filtersWidth();
+	// What is left for the columns themselves. The place around them and
+	// between the chats and the chat is taken here, the one before the third
+	// column is taken where that column is.
+	const auto islandGap = RealGram::Islands::Gap();
+	auto bodyWidth = widget()->bodyWidget()->width()
+		- filtersWidth()
+		- (_hasDialogs ? 3 : 2) * islandGap;
 	auto dialogsWidth = 0, chatWidth = 0, thirdWidth = 0;
 
 	auto useOneColumnLayout = [&] {
@@ -2913,11 +2921,11 @@ auto SessionController::computeColumnLayout() const -> ColumnLayout {
 		auto shrink = shrinkDialogsAndThirdColumns(
 			dialogsWidth,
 			thirdWidth,
-			bodyWidth);
+			bodyWidth - islandGap);
 		dialogsWidth = shrink.dialogsWidth;
 		thirdWidth = shrink.thirdWidth;
 
-		chatWidth = bodyWidth - dialogsWidth - thirdWidth;
+		chatWidth = bodyWidth - islandGap - dialogsWidth - thirdWidth;
 	}
 	return { bodyWidth, dialogsWidth, chatWidth, thirdWidth, layout };
 }
@@ -2999,8 +3007,13 @@ void SessionController::resizeForThirdSection() {
 		_extendingForThirdSection = false;
 	});
 
-	auto wanted = countThirdColumnWidthFromRatio(layout.bodyWidth) + deficit;
-	auto minimal = deficit ? deficit : st::columnMinimalWidthThird;
+	const auto islandGap = deficit ? 0 : RealGram::Islands::Gap();
+	auto wanted = countThirdColumnWidthFromRatio(layout.bodyWidth)
+		+ islandGap
+		+ deficit;
+	auto minimal = deficit
+		? deficit
+		: (st::columnMinimalWidthThird + islandGap);
 	auto extendBy = wanted;
 	auto extendedBy = [&] {
 		// Best - extend by third column without moving the window.
@@ -3018,9 +3031,9 @@ void SessionController::resizeForThirdSection() {
 		return widget()->tryToExtendWidthBy(minimal);
 	}();
 	if (extendedBy) {
-		if (extendBy != columns().thirdColumnWidth()) {
+		if (extendBy - islandGap != columns().thirdColumnWidth()) {
 			columns().setThirdColumnWidth(std::max(
-				extendBy - deficit,
+				extendBy - deficit - islandGap,
 				st::columnMinimalWidthThird));
 		}
 		const auto nochat = !mainSectionShown();
@@ -3045,7 +3058,7 @@ void SessionController::closeThirdSection() {
 			|| widget()->isMaximized();
 		auto savedValue = columns().thirdSectionExtendedBy();
 		auto extendedBy = (savedValue == -1)
-			? layout.thirdWidth
+			? (layout.thirdWidth + RealGram::Islands::Gap())
 			: savedValue;
 		auto newBodyWidth = noResize
 			? layout.bodyWidth
@@ -3539,7 +3552,9 @@ not_null<MainWidget*> SessionController::content() const {
 }
 
 int SessionController::filtersWidth() const {
-	return _filters ? st::windowFiltersWidth : 0;
+	return _filters
+		? (st::windowFiltersWidth + RealGram::Islands::Gap())
+		: 0;
 }
 
 bool SessionController::enoughSpaceForFilters() const {

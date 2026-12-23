@@ -40,6 +40,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "platform/platform_specific.h"
+#include "realgram/islands/islands.h"
+#include "realgram/islands/islands_chat.h"
 #include "storage/storage_account.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/chat/chat_style.h"
@@ -225,6 +227,10 @@ PinnedWidget::PinnedWidget(
 
 	_translateBar->raise();
 	_topBarShadow->raise();
+	_islands = RealGram::Islands::ChatFrames::Create(
+		this,
+		controller,
+		[=] { return _theme.get(); });
 	controller->adaptive().value(
 	) | rpl::on_next([=] {
 		updateAdaptiveLayout();
@@ -639,16 +645,20 @@ void PinnedWidget::updateControlsGeometry() {
 	const auto newScrollTop = _scroll->isHidden()
 		? std::nullopt
 		: base::make_optional(_scroll->scrollTop() + takeTopDelta());
-	_topBar->resizeToWidth(contentWidth);
-	_topBarShadow->resize(contentWidth, st::lineWidth);
+	const auto side = RealGram::Islands::Inner();
+	_topBar->moveToLeft(side, side);
+	_topBar->resizeToWidth(contentWidth - 2 * side);
+	_topBarShadow->resize(contentWidth, side ? 0 : st::lineWidth);
 
-	const auto bottom = height() - _clearButton->height();
-	_clearButton->resizeToWidth(width());
-	_clearButton->move(0, bottom);
+	const auto bottom = height() - side - _clearButton->height();
+	_clearButton->resizeToWidth(width() - 2 * side);
+	_clearButton->move(side, bottom);
 	const auto controlsHeight = 0;
-	auto top = _topBar->height();
-	_translateBar->move(0, top);
-	_translateBar->resizeToWidth(contentWidth);
+	auto top = _topBar->bottomNoMargins()
+		+ std::min(int(_translateBarHeight), side);
+	_translateBar->move(side, top);
+	_translateBar->resizeToWidth(contentWidth - 2 * side);
+	const auto barTop = top;
 	top += _translateBarHeight;
 	const auto scrollHeight = bottom - top - controlsHeight;
 	const auto scrollSize = QSize(contentWidth, scrollHeight);
@@ -667,6 +677,21 @@ void PinnedWidget::updateControlsGeometry() {
 	}
 
 	_cornerButtons.updatePositions();
+
+	if (_islands) {
+		using Place = RealGram::Islands::ChatFrames::Place;
+		_islands->setVisible(!animatingShow());
+		if (!animatingShow()) {
+			_islands->place(Place::Header, _topBar->geometry());
+			_islands->place(Place::Bars, QRect(
+				side,
+				barTop,
+				contentWidth - 2 * side,
+				_translateBarHeight));
+			_islands->place(Place::Composer, _clearButton->geometry());
+			_islands->placeMessages(_scroll->geometry());
+		}
+	}
 }
 
 void PinnedWidget::paintEvent(QPaintEvent *e) {
@@ -677,7 +702,9 @@ void PinnedWidget::paintEvent(QPaintEvent *e) {
 		return;
 	}
 
-	const auto aboveHeight = _topBar->height();
+	const auto aboveHeight = RealGram::Islands::Enabled()
+		? 0
+		: _topBar->height();
 	const auto bg = e->rect().intersected(
 		QRect(0, aboveHeight, width(), height() - aboveHeight));
 	SectionWidget::PaintBackground(controller(), _theme.get(), this, bg);
@@ -709,6 +736,7 @@ void PinnedWidget::showFinishedHook() {
 	_topBar->setAnimatingMode(false);
 	_inner->showFinished();
 	_translateBar->show();
+	updateControlsGeometry();
 }
 
 bool PinnedWidget::floatPlayerHandleWheelEvent(QEvent *e) {

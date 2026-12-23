@@ -27,6 +27,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "mainwindow.h"
 #include "menu/menu_mark_as_read.h"
+#include "realgram/islands/islands.h"
+#include "realgram/islands/islands_frame.h"
 #include "settings/sections/settings_folders.h"
 #include "storage/storage_media_prepare.h"
 #include "ui/boxes/confirm_box.h"
@@ -146,10 +148,36 @@ void FiltersMenu::setup() {
 		p.drawRect(clip);
 	}, _outer.lifetime());
 
+	if (RealGram::Islands::Enabled()) {
+		_island = std::make_unique<RealGram::Islands::Frame>(
+			&_outer,
+			RealGram::Islands::Radius(),
+			RealGram::Islands::Frame::Kind::Still,
+			[](QPainter &p, QRect clip) {
+				RealGram::Islands::FillBase(p, clip);
+			});
+		_island->raise();
+		RealGram::Islands::RoundHighlight(
+			&_menu,
+			st::windowFiltersMainMenu.textBg,
+			style::margins(
+				style::ConvertScale(4),
+				style::ConvertScale(4),
+				style::ConvertScale(4),
+				style::ConvertScale(2)),
+			style::ConvertScale(14));
+	}
+
 	_parent->heightValue(
-	) | rpl::on_next([=](int height) {
+	) | rpl::on_next([=](int full) {
 		const auto width = st::windowFiltersWidth;
-		_outer.setGeometry({ 0, 0, width, height });
+		const auto gap = RealGram::Islands::Gap();
+		const auto top = RealGram::Islands::TopGap();
+		const auto height = std::max(full - top - gap, 0);
+		_outer.setGeometry({ gap, top, width, height });
+		if (_island) {
+			_island->setGeometry({ 0, 0, width, height });
+		}
 		_menu.resizeToWidth(width);
 		_menu.move(0, 0);
 		_scroll.setGeometry(
@@ -617,6 +645,15 @@ base::unique_qptr<Ui::SideBarButton> FiltersMenu::prepareButton(
 		: container->add(std::move(prepared));
 	auto button = base::unique_qptr<Ui::SideBarButton>(std::move(added));
 	const auto raw = button.get();
+	RealGram::Islands::RoundHighlight(
+		raw,
+		buttonStyle().textBg,
+		style::margins(
+			style::ConvertScale(4),
+			style::ConvertScale(2),
+			style::ConvertScale(4),
+			style::ConvertScale(2)),
+		style::ConvertScale(14));
 	const auto nameText = id
 		? title.text.text
 		: tr::lng_filters_all(tr::now);

@@ -31,6 +31,7 @@ public:
 	void raise();
 	void setForceHidden(bool hidden);
 	void setBottomSkip(int skip);
+	void setLeftSkip(int skip);
 
 	rpl::lifetime &lifetime() {
 		return _lifetime;
@@ -70,6 +71,7 @@ private:
 	void refreshState();
 	void applyState(const State &state);
 	void changeVisibilityWithLayout(const Layout &layout);
+	int _leftSkip = 0;
 	Layout computeLayout(const State &state) const;
 	void setLayout(const Layout &layout);
 	float64 currentVisibility() const;

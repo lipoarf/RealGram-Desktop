@@ -190,6 +190,14 @@ set(ayugram_files
         realgram/ai/ai_watchdog.h
         realgram/fx/voice_fx.cpp
         realgram/fx/voice_fx.h
+        realgram/islands/islands.cpp
+        realgram/islands/islands.h
+        realgram/islands/islands_chat.cpp
+        realgram/islands/islands_chat.h
+        realgram/islands/islands_frame.cpp
+        realgram/islands/islands_frame.h
+        realgram/islands/islands_layer.cpp
+        realgram/islands/islands_layer.h
         realgram/recap/recap_count.cpp
         realgram/recap/recap_count.h
         realgram/recap/recap_counter.cpp
@@ -242,6 +250,8 @@ set(ayugram_files
         realgram/realgram_replies_box.h
         realgram/realgram_session.cpp
         realgram/realgram_session.h
+        realgram/realgram_showcase.cpp
+        realgram/realgram_showcase.h
         realgram/realgram_speaker.cpp
         realgram/realgram_speaker.h
         realgram/realgram_storage.cpp

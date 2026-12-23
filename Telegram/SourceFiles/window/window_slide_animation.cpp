@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_slide_animation.h"
 
+#include "realgram/islands/islands.h"
+
 #include "styles/style_basic.h"
 
 
@@ -171,7 +173,7 @@ void SlideAnimation::setPixmaps(
 }
 
 void SlideAnimation::setTopBarShadow(bool enabled) {
-	_topBarShadowEnabled = enabled;
+	_topBarShadowEnabled = enabled && !RealGram::Islands::Enabled();
 }
 
 void SlideAnimation::setTopSkip(int skip) {

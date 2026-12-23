@@ -56,6 +56,10 @@ struct TrackState;
 } // namespace Player
 } // namespace Media
 
+namespace RealGram::Islands {
+class Frame;
+} // namespace RealGram::Islands
+
 namespace Export {
 namespace View {
 class TopBar;
@@ -330,6 +334,10 @@ private:
 		not_null<const HistoryItem*> item) override;
 
 	void refreshResizeAreas();
+	void setupIslands();
+	void placeIslands();
+	void setIslandsVisible(bool visible);
+	[[nodiscard]] int columnsWidth() const;
 	template <typename MoveCallback, typename FinishCallback>
 	void createResizeArea(
 		object_ptr<Ui::ResizeArea> &area,
@@ -375,6 +383,10 @@ private:
 	object_ptr<Ui::PlainShadow> _thirdShadow = { nullptr };
 	object_ptr<Ui::ResizeArea> _firstColumnResizeArea = { nullptr };
 	object_ptr<Ui::ResizeArea> _thirdColumnResizeArea = { nullptr };
+
+	std::unique_ptr<RealGram::Islands::Frame> _firstIsland;
+	std::unique_ptr<RealGram::Islands::Frame> _mainIsland;
+	std::unique_ptr<RealGram::Islands::Frame> _thirdIsland;
 
 	base::weak_ptr<Calls::Call> _currentCall;
 	base::weak_ptr<Calls::GroupCall> _currentGroupCall;

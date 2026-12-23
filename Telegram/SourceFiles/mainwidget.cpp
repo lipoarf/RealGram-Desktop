@@ -74,6 +74,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/player/media_player_panel.h"
 #include "media/player/media_player_widget.h"
 #include "mtproto/mtproto_dc_options.h"
+#include "realgram/islands/islands.h"
+#include "realgram/islands/islands_frame.h"
 #include "settings/sections/settings_premium.h"
 #include "storage/storage_account.h"
 #include "storage/storage_user_photos.h"
@@ -458,6 +460,7 @@ MainWidget::MainWidget(
 	} else {
 		_history->show();
 	}
+	setupIslands();
 	orderWidgets();
 
 	if (!Core::UpdaterDisabled()) {
@@ -504,8 +507,85 @@ void MainWidget::setupConnectingWidget() {
 		_controller->adaptive().oneColumnValue() | rpl::map(!_1));
 	_controller->connectingBottomSkipValue(
 	) | rpl::on_next([=](int skip) {
-		_connecting->setBottomSkip(skip);
+		_connecting->setBottomSkip(skip + RealGram::Islands::Gap());
 	}, lifetime());
+	_connecting->setLeftSkip(RealGram::Islands::Gap());
+}
+
+void MainWidget::setupIslands() {
+	using namespace RealGram::Islands;
+
+	if (!Enabled()) {
+		return;
+	}
+	const auto create = [&] {
+		return std::make_unique<Frame>(
+			this,
+			Radius(),
+			Frame::Kind::Still,
+			[=](QPainter &p, QRect clip) {
+				FillBase(p, clip);
+				for (const auto frame : {
+					_firstIsland.get(),
+					_mainIsland.get(),
+					_thirdIsland.get(),
+				}) {
+					if (frame && !frame->geometry().isEmpty()) {
+						PaintShadow(p, frame->geometry());
+					}
+				}
+			});
+	};
+	_firstIsland = create();
+	_mainIsland = create();
+	_thirdIsland = create();
+}
+
+void MainWidget::placeIslands() {
+	if (!_mainIsland) {
+		return;
+	}
+	const auto top = RealGram::Islands::TopGap();
+	const auto bottom = height() - RealGram::Islands::Gap();
+	const auto column = [&](int left, int width) {
+		return (width > 0 && bottom > top)
+			? QRect(left, top, width, bottom - top)
+			: QRect();
+	};
+	const auto first = (isOneColumn() || !_dialogs)
+		? QRect()
+		: column(_dialogs->x(), _dialogs->width());
+	const auto main = column(_history->x(), _history->width());
+	const auto third = (!isOneColumn() && _thirdSection)
+		? column(_thirdSection->x(), _thirdSection->width())
+		: QRect();
+	if (_firstIsland->geometry() == first
+		&& _mainIsland->geometry() == main
+		&& _thirdIsland->geometry() == third) {
+		return;
+	}
+	_firstIsland->setGeometry(first);
+	_mainIsland->setGeometry(main);
+	_thirdIsland->setGeometry(third);
+	update();
+}
+
+void MainWidget::setIslandsVisible(bool visible) {
+	for (const auto frame : {
+		_firstIsland.get(),
+		_mainIsland.get(),
+		_thirdIsland.get(),
+	}) {
+		if (frame) {
+			frame->setVisible(visible);
+		}
+	}
+}
+
+int MainWidget::columnsWidth() const {
+	return RealGram::Islands::Enabled()
+		? std::max(_controller->computeColumnLayout().bodyWidth, 1)
+		: width();
 }
 
 not_null<Media::Player::FloatDelegate*> MainWidget::floatPlayerDelegate() {
@@ -2115,10 +2195,10 @@ Window::SectionSlideParams MainWidget::prepareShowAnimation(
 		result.oldContentCache = _history->grabForShowAnimation(result);
 	} else {
 		result.oldContentCache = Ui::GrabWidget(this, QRect(
-			0,
+			_history->x(),
 			sectionTop,
 			_dialogsWidth,
-			height() - sectionTop));
+			height() - sectionTop - RealGram::Islands::Gap()));
 	}
 
 	if (_hider && hiderVisible) {
@@ -2155,17 +2235,18 @@ void MainWidget::showNewSection(
 	}
 	auto saveInStack = (params.way == SectionShow::Way::Forward);
 	const auto thirdSectionTop = getThirdSectionTop();
+	const auto islandGap = RealGram::Islands::Gap();
 	const auto newThirdGeometry = QRect(
-		width() - _thirdColumnWidth,
+		width() - _thirdColumnWidth - islandGap,
 		thirdSectionTop,
 		_thirdColumnWidth,
-		height() - thirdSectionTop);
+		height() - thirdSectionTop - islandGap);
 	const auto mainSectionTop = getMainSectionTop();
 	const auto newMainGeometry = QRect(
 		_history->x(),
 		mainSectionTop,
 		_history->width(),
-		height() - mainSectionTop);
+		height() - mainSectionTop - islandGap);
 	const auto third = isThreeColumn() && params.thirdColumn;
 	const auto layerRect = parentWidget()->rect();
 	if (Info::Profile::ShowBotWidgetPageWhenReady(
@@ -2593,6 +2674,15 @@ void MainWidget::orderWidgets() {
 	if (_thirdShadow) {
 		_thirdShadow->raise();
 	}
+	for (const auto frame : {
+		_firstIsland.get(),
+		_mainIsland.get(),
+		_thirdIsland.get(),
+	}) {
+		if (frame) {
+			frame->raise();
+		}
+	}
 	if (_firstColumnResizeArea) {
 		_firstColumnResizeArea->raise();
 	}
@@ -2626,12 +2716,23 @@ QPixmap MainWidget::grabForShowAnimation(const Window::SectionSlideParams &param
 	}
 
 	auto sectionTop = getMainSectionTop();
+	const auto islandGap = RealGram::Islands::Gap();
+	setIslandsVisible(false);
+	const auto showIslands = gsl::finally([&] {
+		setIslandsVisible(true);
+	});
 	if (isOneColumn()) {
 		result = Ui::GrabWidget(this, QRect(
-			0,
+			islandGap,
 			sectionTop,
-			width(),
-			height() - sectionTop));
+			width() - 2 * islandGap,
+			height() - sectionTop - islandGap));
+	} else if (islandGap) {
+		result = Ui::GrabWidget(this, QRect(
+			_history->x(),
+			sectionTop,
+			width() - _history->x() - islandGap,
+			height() - sectionTop - islandGap));
 	} else {
 		if (_sideShadow) {
 			_sideShadow->hide();
@@ -2722,15 +2823,43 @@ void MainWidget::paintEvent(QPaintEvent *e) {
 	if (_showAnimation) {
 		auto p = QPainter(this);
 		_showAnimation->paintContents(p);
+	} else if (_mainIsland) {
+		// The columns cover all but what is between them, and whatever scrolls
+		// in a column asks for a repaint here too.
+		auto between = e->region();
+		for (const auto frame : {
+			_firstIsland.get(),
+			_mainIsland.get(),
+			_thirdIsland.get(),
+		}) {
+			between -= frame->geometry();
+		}
+		if (!between.isEmpty()) {
+			auto p = QPainter(this);
+			p.setClipRegion(between);
+			RealGram::Islands::FillBase(p, between.boundingRect());
+			for (const auto frame : {
+				_firstIsland.get(),
+				_mainIsland.get(),
+				_thirdIsland.get(),
+			}) {
+				if (!frame->geometry().isEmpty()) {
+					RealGram::Islands::PaintShadow(p, frame->geometry());
+				}
+			}
+		}
 	}
 }
 
 int MainWidget::getMainSectionTop() const {
-	return _callTopBarHeight + _exportTopBarHeight + _playerHeight;
+	return RealGram::Islands::TopGap()
+		+ _callTopBarHeight
+		+ _exportTopBarHeight
+		+ _playerHeight;
 }
 
 int MainWidget::getThirdSectionTop() const {
-	return 0;
+	return RealGram::Islands::TopGap();
 }
 
 void MainWidget::hideAll() {
@@ -2758,6 +2887,7 @@ void MainWidget::hideAll() {
 		_callTopBar->setVisible(false);
 		_callTopBarHeight = 0;
 	}
+	setIslandsVisible(false);
 }
 
 void MainWidget::showAll() {
@@ -2823,6 +2953,7 @@ void MainWidget::showAll() {
 		}
 	}
 	updateControlsGeometry();
+	setIslandsVisible(true);
 	floatPlayerCheckVisibility();
 
 	_controller->widget()->checkActivation();
@@ -2888,29 +3019,39 @@ void MainWidget::updateControlsGeometry() {
 		_thirdShadow.destroy();
 	}
 	const auto mainSectionTop = getMainSectionTop();
+	const auto islandGap = RealGram::Islands::Gap();
+	const auto islandTop = RealGram::Islands::TopGap();
+	const auto columnsBottom = height() - islandGap;
 	auto dialogsWidth = _dialogs
 		? int(base::SafeRound(_a_dialogsWidth.value(_dialogsWidth)))
 		: isOneColumn()
 		? width()
 		: 0;
 	if (isOneColumn()) {
+		if (islandGap) {
+			dialogsWidth = width() - 2 * islandGap;
+		}
 		if (_callTopBar) {
 			_callTopBar->resizeToWidth(dialogsWidth);
-			_callTopBar->moveToLeft(0, 0);
+			_callTopBar->moveToLeft(islandGap, islandTop);
 		}
 		if (_exportTopBar) {
 			_exportTopBar->resizeToWidth(dialogsWidth);
-			_exportTopBar->moveToLeft(0, _callTopBarHeight);
+			_exportTopBar->moveToLeft(
+				islandGap,
+				islandTop + _callTopBarHeight);
 		}
 		if (_player) {
 			_player->resizeToWidth(dialogsWidth);
-			_player->moveToLeft(0, _callTopBarHeight + _exportTopBarHeight);
+			_player->moveToLeft(
+				islandGap,
+				islandTop + _callTopBarHeight + _exportTopBarHeight);
 		}
 		const auto mainSectionGeometry = QRect(
-			0,
+			islandGap,
 			mainSectionTop,
 			dialogsWidth,
-			height() - mainSectionTop);
+			columnsBottom - mainSectionTop);
 		if (_dialogs) {
 			_dialogs->setGeometryWithTopMoved(
 				mainSectionGeometry,
@@ -2924,71 +3065,93 @@ void MainWidget::updateControlsGeometry() {
 		_history->setGeometryWithTopMoved(
 			mainSectionGeometry,
 			_contentScrollAddToY);
-		if (_hider) _hider->setGeometry(0, 0, dialogsWidth, height());
+		if (_hider) {
+			_hider->setGeometry(
+				islandGap,
+				islandTop,
+				dialogsWidth,
+				columnsBottom - islandTop);
+		}
 	} else {
 		auto thirdSectionWidth = _thirdSection ? _thirdColumnWidth : 0;
 		if (_thirdSection) {
 			auto thirdSectionTop = getThirdSectionTop();
 			_thirdSection->setGeometry(
-				width() - thirdSectionWidth,
+				width() - islandGap - thirdSectionWidth,
 				thirdSectionTop,
 				thirdSectionWidth,
-				height() - thirdSectionTop);
+				columnsBottom - thirdSectionTop);
 		}
 		const auto shadowTop = _controller->window().verticalShadowTop();
 		const auto shadowHeight = height() - shadowTop;
 		if (_dialogs) {
 			accumulate_min(
 				dialogsWidth,
-				width() - st::columnMinimalWidthMain);
-			_dialogs->setGeometryToLeft(0, 0, dialogsWidth, height());
+				width() - 3 * islandGap - st::columnMinimalWidthMain);
+			_dialogs->setGeometryToLeft(
+				islandGap,
+				islandTop,
+				dialogsWidth,
+				columnsBottom - islandTop);
 		}
 		if (_firstSection) {
-			_firstSection->setGeometryToLeft(0, 0, dialogsWidth, height());
+			_firstSection->setGeometryToLeft(
+				islandGap,
+				islandTop,
+				dialogsWidth,
+				columnsBottom - islandTop);
 		}
+		const auto shadowWidth = islandGap ? 0 : st::lineWidth;
 		if (_sideShadow) {
 			_sideShadow->setGeometryToLeft(
 				dialogsWidth,
 				shadowTop,
-				st::lineWidth,
+				shadowWidth,
 				shadowHeight);
 		}
 		if (_thirdShadow) {
 			_thirdShadow->setGeometryToLeft(
 				width() - thirdSectionWidth - st::lineWidth,
 				shadowTop,
-				st::lineWidth,
+				shadowWidth,
 				shadowHeight);
 		}
+		const auto mainSectionLeft = islandGap
+			+ dialogsWidth
+			+ (_dialogs ? islandGap : 0);
 		const auto mainSectionWidth = width()
-			- dialogsWidth
-			- thirdSectionWidth;
+			- mainSectionLeft
+			- thirdSectionWidth
+			- (_thirdSection ? islandGap : 0)
+			- islandGap;
 		if (_callTopBar) {
 			_callTopBar->resizeToWidth(mainSectionWidth);
-			_callTopBar->moveToLeft(dialogsWidth, 0);
+			_callTopBar->moveToLeft(mainSectionLeft, islandTop);
 		}
 		if (_exportTopBar) {
 			_exportTopBar->resizeToWidth(mainSectionWidth);
-			_exportTopBar->moveToLeft(dialogsWidth, _callTopBarHeight);
+			_exportTopBar->moveToLeft(
+				mainSectionLeft,
+				islandTop + _callTopBarHeight);
 		}
 		if (_player) {
 			_player->resizeToWidth(mainSectionWidth);
 			_player->moveToLeft(
-				dialogsWidth,
-				_callTopBarHeight + _exportTopBarHeight);
+				mainSectionLeft,
+				islandTop + _callTopBarHeight + _exportTopBarHeight);
 		}
 		_history->setGeometryWithTopMoved(QRect(
-			dialogsWidth,
+			mainSectionLeft,
 			mainSectionTop,
 			mainSectionWidth,
-			height() - mainSectionTop
+			columnsBottom - mainSectionTop
 		), _contentScrollAddToY);
 		if (_hider) {
 			_hider->setGeometryToLeft(
-				dialogsWidth,
-				0,
+				mainSectionLeft,
+				islandTop,
 				mainSectionWidth,
-				height());
+				columnsBottom - islandTop);
 		}
 	}
 	if (_mainSection) {
@@ -2996,11 +3159,12 @@ void MainWidget::updateControlsGeometry() {
 			_history->x(),
 			mainSectionTop,
 			_history->width(),
-			height() - mainSectionTop);
+			columnsBottom - mainSectionTop);
 		_mainSection->setGeometryWithTopMoved(
 			mainSectionGeometry,
 			_contentScrollAddToY);
 	}
+	placeIslands();
 	refreshResizeAreas();
 	if (_player) {
 		_player->entity()->updateDropdownsGeometry();
@@ -3023,10 +3187,11 @@ void MainWidget::destroyThirdSection() {
 void MainWidget::refreshResizeAreas() {
 	if (!isOneColumn() && _dialogs) {
 		ensureFirstColumnResizeAreaCreated();
+		const auto gap = RealGram::Islands::Gap();
 		_firstColumnResizeArea->setGeometryToLeft(
-			_history->x(),
+			_history->x() - gap,
 			0,
-			st::historyResizeWidth,
+			gap ? gap : int(st::historyResizeWidth),
 			height());
 	} else if (_firstColumnResizeArea) {
 		_firstColumnResizeArea.destroy();
@@ -3034,10 +3199,11 @@ void MainWidget::refreshResizeAreas() {
 
 	if (isThreeColumn() && _thirdSection) {
 		ensureThirdColumnResizeAreaCreated();
+		const auto gap = RealGram::Islands::Gap();
 		_thirdColumnResizeArea->setGeometryToLeft(
-			_thirdSection->x(),
+			_thirdSection->x() - gap,
 			0,
-			st::historyResizeWidth,
+			gap ? gap : int(st::historyResizeWidth),
 			height());
 	} else if (_thirdColumnResizeArea) {
 		_thirdColumnResizeArea.destroy();
@@ -3065,10 +3231,12 @@ void MainWidget::ensureFirstColumnResizeAreaCreated() {
 		return;
 	}
 	auto moveLeftCallback = [=](int globalLeft) {
-		const auto newWidth = globalLeft - mapToGlobal(QPoint(0, 0)).x();
+		const auto newWidth = globalLeft
+			- mapToGlobal(QPoint(0, 0)).x()
+			- RealGram::Islands::Gap();
 		const auto newRatio = (newWidth < st::columnMinimalWidthLeft / 2)
 			? 0.
-			: float64(newWidth) / width();
+			: float64(newWidth) / columnsWidth();
 		const auto nochat = !_controller->mainSectionShown();
 		_controller->columns().updateDialogsWidthRatio(newRatio, nochat);
 	};
@@ -3079,7 +3247,7 @@ void MainWidget::ensureFirstColumnResizeAreaCreated() {
 		const auto nochat = !_controller->mainSectionShown();
 		if (_controller->columns().dialogsWidthRatio(nochat) > 0) {
 			_controller->columns().updateDialogsWidthRatio(
-				float64(_dialogsWidth) / width(),
+				float64(_dialogsWidth) / columnsWidth(),
 				nochat);
 		}
 		Core::App().saveSettingsDelayed();
@@ -3095,7 +3263,9 @@ void MainWidget::ensureThirdColumnResizeAreaCreated() {
 		return;
 	}
 	auto moveLeftCallback = [=](int globalLeft) {
-		auto newWidth = mapToGlobal(QPoint(width(), 0)).x() - globalLeft;
+		auto newWidth = mapToGlobal(QPoint(width(), 0)).x()
+			- globalLeft
+			- 2 * RealGram::Islands::Gap();
 		_controller->columns().setThirdColumnWidth(newWidth);
 	};
 	auto moveFinishedCallback = [=] {

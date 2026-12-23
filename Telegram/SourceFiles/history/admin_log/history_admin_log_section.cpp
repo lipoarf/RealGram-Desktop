@@ -17,6 +17,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/profile/info_profile_values.h"
 #include "lang/lang_keys.h"
 #include "profile/profile_back_button.h"
+#include "realgram/islands/islands.h"
+#include "realgram/islands/islands_chat.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/chat/chat_style.h"
 #include "ui/controls/jump_down_button.h"
@@ -313,6 +315,10 @@ Widget::Widget(
 
 	_whatIsThis->raise();
 	_fixedBarShadow->raise();
+	_islands = RealGram::Islands::ChatFrames::Create(
+		this,
+		controller,
+		[=] { return _inner->theme().get(); });
 
 	controller->adaptive().value(
 	) | rpl::on_next([=] {
@@ -473,6 +479,8 @@ void Widget::showFilter() {
 	});
 }
 
+Widget::~Widget() = default;
+
 void Widget::updateAdaptiveLayout() {
 	_fixedBarShadow->moveToLeft(
 		controller()->adaptive().isOneColumn()
@@ -617,13 +625,16 @@ void Widget::resizeEvent(QResizeEvent *e) {
 
 	const auto delta = takeTopDelta();
 	const auto newScrollTop = _scroll->scrollTop() + delta;
-	_fixedBar->resizeToWidth(contentWidth);
-	_fixedBarShadow->resize(contentWidth, st::lineWidth);
+	const auto side = RealGram::Islands::Inner();
+	_fixedBar->moveToLeft(side, side);
+	_fixedBar->resizeToWidth(contentWidth - 2 * side);
+	_fixedBarShadow->resize(contentWidth, side ? 0 : st::lineWidth);
 
-	const auto bottom = height();
+	const auto bottom = height() - side;
 	const auto scrollHeight = bottom
-		- _fixedBar->height()
+		- _fixedBar->bottomNoMargins()
 		- _settingsFilter->height();
+	_scroll->move(0, _fixedBar->bottomNoMargins());
 	const auto scrollSize = QSize(contentWidth, scrollHeight);
 	if (_scroll->size() != scrollSize) {
 		_scroll->resize(scrollSize);
@@ -639,14 +650,23 @@ void Widget::resizeEvent(QResizeEvent *e) {
 		_inner->setVisibleTopBottom(scrollTop, scrollTop + _scroll->height());
 	}
 	const auto fullWidthButtonRect = myrtlrect(
-		0,
+		side,
 		bottom - _settingsFilter->height(),
-		contentWidth,
+		contentWidth - 2 * side,
 		_settingsFilter->height());
 	_settingsFilter->setGeometry(fullWidthButtonRect);
 	_whatIsThis->moveToRight(
-		st::historySendRight,
+		side + st::historySendRight,
 		bottom - _whatIsThis->height());
+	if (_islands) {
+		using Place = RealGram::Islands::ChatFrames::Place;
+		_islands->setVisible(!animatingShow());
+		if (!animatingShow()) {
+			_islands->place(Place::Header, _fixedBar->geometry());
+			_islands->place(Place::Composer, _settingsFilter->geometry());
+			_islands->placeMessages(_scroll->geometry());
+		}
+	}
 
 	updateScrollDownPosition();
 }
@@ -685,6 +705,7 @@ void Widget::showAnimatedHook(
 
 void Widget::showFinishedHook() {
 	_fixedBar->setAnimatingMode(false);
+	resizeEvent(nullptr);
 }
 
 bool Widget::floatPlayerHandleWheelEvent(QEvent *e) {

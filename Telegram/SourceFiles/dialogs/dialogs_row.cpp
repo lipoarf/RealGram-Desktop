@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_entry.h"
 #include "history/history.h"
 #include "history/history_item.h"
+#include "realgram/islands/islands.h"
 #include "lang/lang_keys.h"
 #include "ui/chat/chat_theme.h" // CountAverageColor.
 #include "ui/effects/credits_graphics.h"
@@ -356,7 +357,7 @@ void BasicRow::addRipple(
 	if (!_ripple) {
 		addRippleWithMask(
 			origin,
-			Ui::RippleAnimation::RectMask(size),
+			RealGram::Islands::RowRippleMask(size),
 			std::move(updateCallback));
 	} else {
 		_ripple->add(origin);

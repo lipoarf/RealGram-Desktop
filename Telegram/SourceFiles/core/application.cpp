@@ -40,6 +40,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/platform/base_platform_process.h"
 #include "platform/platform_specific.h"
 #include "platform/platform_integration.h"
+#include "realgram/islands/islands.h"
+#include "realgram/realgram_showcase.h"
 #include "history/history.h"
 #include "apiwrap.h"
 #include "api/api_feed_events.h"
@@ -362,6 +364,7 @@ void Application::run() {
 
 	AyuInfra::init();
 	style::StartManager(cScale());
+	RealGram::Islands::Start(); // Before anything uses the styles.
 	Ui::Accessible::Init();
 	Ui::InitTextOptions();
 	Ui::StartCachedCorners();
@@ -505,6 +508,7 @@ void Application::run() {
 
 	Test::Fire(u"launch_finished"_q);
 	Test::Start();
+	RealGram::Showcase::StartIfAsked();
 }
 
 void Application::autoRegisterUrlScheme() {

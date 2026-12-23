@@ -28,6 +28,10 @@ namespace Profile {
 class BackButton;
 } // namespace Profile
 
+namespace RealGram::Islands {
+class ChatFrames;
+} // namespace RealGram::Islands
+
 namespace AdminLog {
 
 class FixedBar;
@@ -93,6 +97,7 @@ private:
 	QPointer<InnerWidget> _inner;
 	object_ptr<FixedBar> _fixedBar;
 	object_ptr<Ui::PlainShadow> _fixedBarShadow;
+	std::unique_ptr<RealGram::Islands::ChatFrames> _islands;
 	object_ptr<Ui::FlatButton> _settingsFilter;
 	object_ptr<Ui::IconButton> _whatIsThis;
 	object_ptr<Ui::JumpDownButton> _scrollDown;

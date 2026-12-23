@@ -30,6 +30,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "inline_bots/inline_bot_result.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "realgram/islands/islands.h"
+#include "realgram/islands/islands_chat.h"
 #include "menu/menu_send.h"
 #include "storage/localimageloader.h"
 #include "storage/storage_media_prepare.h"
@@ -175,6 +177,11 @@ WelcomeMessagesWidget::WelcomeMessagesWidget(
 	}, _topBar->lifetime());
 
 	_topBarShadow->raise();
+	_islands = RealGram::Islands::ChatFrames::Create(
+		this,
+		controller,
+		[=] { return _theme.get(); });
+	_composeControls->raisePanels();
 	controller->adaptive().value(
 	) | rpl::on_next([=] {
 		updateAdaptiveLayout();
@@ -844,7 +851,7 @@ void WelcomeMessagesWidget::resizeEvent(QResizeEvent *e) {
 	if (!width() || !height()) {
 		return;
 	}
-	_composeControls->resizeToWidth(width());
+	_composeControls->resizeToWidth(width() - 2 * RealGram::Islands::Inner());
 	updateControlsGeometry();
 }
 
@@ -854,12 +861,16 @@ void WelcomeMessagesWidget::updateControlsGeometry() {
 	const auto newScrollTop = _scroll->isHidden()
 		? std::nullopt
 		: base::make_optional(_scroll->scrollTop() + takeTopDelta());
-	_topBar->resizeToWidth(contentWidth);
-	_topBarShadow->resize(contentWidth, st::lineWidth);
+	const auto side = RealGram::Islands::Inner();
+	_topBar->moveToLeft(side, side);
+	_topBar->resizeToWidth(contentWidth - 2 * side);
+	_topBarShadow->resize(contentWidth, side ? 0 : st::lineWidth);
 
-	const auto bottom = height();
+	const auto top = _topBar->bottomNoMargins();
+	const auto bottom = height() - side;
 	const auto controlsHeight = _composeControls->heightCurrent();
-	const auto scrollHeight = bottom - _topBar->height() - controlsHeight;
+	const auto scrollHeight = bottom - top - controlsHeight;
+	_scroll->move(0, top);
 	const auto scrollSize = QSize(contentWidth, scrollHeight);
 	if (_scroll->size() != scrollSize) {
 		_skipScrollEvent = true;
@@ -873,10 +884,24 @@ void WelcomeMessagesWidget::updateControlsGeometry() {
 		}
 		updateInnerVisibleArea();
 	}
-	_composeControls->move(0, bottom - controlsHeight);
+	_composeControls->move(side, bottom - controlsHeight);
 	_composeControls->setAutocompleteBoundingRect(_scroll->geometry());
 
 	_cornerButtons.updatePositions();
+
+	if (_islands) {
+		using Place = RealGram::Islands::ChatFrames::Place;
+		_islands->setVisible(!animatingShow());
+		if (!animatingShow()) {
+			_islands->place(Place::Header, _topBar->geometry());
+			_islands->place(Place::Composer, QRect(
+				side,
+				bottom - controlsHeight,
+				contentWidth - 2 * side,
+				controlsHeight));
+			_islands->placeMessages(_scroll->geometry());
+		}
+	}
 }
 
 void WelcomeMessagesWidget::paintEvent(QPaintEvent *e) {
@@ -921,6 +946,7 @@ void WelcomeMessagesWidget::showFinishedHook() {
 	_topBar->setAnimatingMode(false);
 	_composeControls->showFinished();
 	_inner->showFinished();
+	updateControlsGeometry();
 }
 
 bool WelcomeMessagesWidget::floatPlayerHandleWheelEvent(QEvent *e) {

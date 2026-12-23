@@ -113,6 +113,10 @@ class FieldAutocomplete;
 struct FileChosen;
 } // namespace ChatHelpers
 
+namespace RealGram::Islands {
+class ChatFrames;
+} // namespace RealGram::Islands
+
 namespace HistoryView {
 class StickerToast;
 class PaidReactionToast;
@@ -583,6 +587,8 @@ private:
 	// like send button, emoji button and others.
 	void moveFieldControls();
 	void updateFieldSize();
+	void updateIslands();
+	[[nodiscard]] int bottomControlsHeight() const;
 	void initAiButton();
 	void initSuggestReply();
 	void suggestReply(MsgId answerTo = 0);
@@ -1074,6 +1080,7 @@ private:
 	ChatHelpers::RichPasteOfferThrottle _richPasteOfferThrottle;
 
 	object_ptr<Ui::PlainShadow> _topShadow;
+	std::unique_ptr<RealGram::Islands::ChatFrames> _islands;
 	bool _inGrab = false;
 
 	int _topDelta = 0;

@@ -72,6 +72,7 @@ public:
 	[[nodiscard]] int leftSkip() const;
 	[[nodiscard]] int topSkip() const;
 	[[nodiscard]] int bottomSkip() const;
+	[[nodiscard]] QRect geometry() const;
 
 	void raise();
 	void show();

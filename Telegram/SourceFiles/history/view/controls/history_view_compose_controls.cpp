@@ -104,6 +104,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "mainwindow.h"
+#include "realgram/islands/islands.h"
 #include "media/audio/media_audio.h"
 #include "media/audio/media_audio_capture.h"
 #include "menu/menu_send.h"
@@ -4593,6 +4594,10 @@ void ComposeControls::initWriteRestriction() {
 	_writeRestricted->resize(
 		_writeRestricted->width(),
 		_st.send.inner.height);
+	if (_regularWindow && RealGram::Islands::Enabled()) {
+		// The chat's round corners are above _wrap and have to stay there.
+		_writeRestricted->stackUnder(_wrap.get());
+	}
 	const auto background = [=](QPainter &p, QRect clip) {
 		paintBackground(p, _writeRestricted->rect(), clip);
 	};
@@ -5063,7 +5068,9 @@ void ComposeControls::updateWrappingVisibility() {
 	updateDiscardRichDraftVisibility();
 	if (!hidden && !restricted) {
 		updateControlsGeometry(_wrap->size());
-		_wrap->raise();
+		if (!_regularWindow || !RealGram::Islands::Enabled()) {
+			_wrap->raise();
+		}
 		raisePanels();
 	}
 }
@@ -5821,7 +5828,9 @@ void ComposeControls::updateOuterGeometry(QRect rect) {
 		_tabbedPanel->moveBottomRight(bottom, rect.x() + rect.width());
 	}
 	if (_attachBotsMenu) {
-		_attachBotsMenu->moveToLeft(0, bottom - _attachBotsMenu->height());
+		_attachBotsMenu->moveToLeft(
+			_regularWindow ? RealGram::Islands::Inner() : 0,
+			bottom - _attachBotsMenu->height());
 	}
 	if (_aiTooltipManager) {
 		_aiTooltipManager->updateGeometry();

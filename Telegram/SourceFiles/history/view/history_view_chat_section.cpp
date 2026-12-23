@@ -97,6 +97,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "realgram/islands/islands.h"
+#include "realgram/islands/islands_chat.h"
 #include "media/player/media_player_instance.h"
 #include "menu/menu_timecode_action.h"
 #include "settings/business/settings_quick_replies.h"
@@ -1093,6 +1095,10 @@ ChatWidget::ChatWidget(
 
 	refreshSuggestFromDraft();
 
+	_islands = RealGram::Islands::ChatFrames::Create(
+		this,
+		this->controller(),
+		[=] { return _theme.get(); });
 	orderWidgets();
 
 	updateControlsVisibility();
@@ -1176,12 +1182,15 @@ void ChatWidget::orderWidgets() {
 		_kbScroll->raise();
 	}
 	_bottom->raise();
+	if (_chooseTheme) {
+		_chooseTheme->raise();
+	}
+	if (_islands) {
+		_islands->raise();
+	}
 	_composeControls->raisePanels();
 	if (_membersDropdown) {
 		_membersDropdown->raise();
-	}
-	if (_chooseTheme) {
-		_chooseTheme->raise();
 	}
 }
 
@@ -1218,7 +1227,9 @@ void ChatWidget::showMembersDropdown() {
 		orderWidgets();
 	}
 	_membersDropdown->setMaxHeight(countMembersDropdownHeightMax());
-	_membersDropdown->moveToLeft(0, _topBar->height());
+	_membersDropdown->moveToLeft(
+		RealGram::Islands::Inner(),
+		_topBar->bottomNoMargins());
 	_membersDropdown->otherEnter();
 }
 
@@ -4665,7 +4676,7 @@ void ChatWidget::resizeEvent(QResizeEvent *e) {
 	if (!width() || !height()) {
 		return;
 	}
-	_composeControls->resizeToWidth(width());
+	_composeControls->resizeToWidth(width() - 2 * RealGram::Islands::Inner());
 	recountChatWidth();
 	updateControlsGeometry();
 }
@@ -4679,6 +4690,10 @@ void ChatWidget::recountChatWidth() {
 
 void ChatWidget::updateControlsGeometry() {
 	const auto contentWidth = width();
+	const auto side = RealGram::Islands::Inner();
+	const auto withSide = [&](int skip) {
+		return skip ? (skip + side) : 0;
+	};
 
 	const auto wasAtBottom = !_scroll->isHidden()
 		&& (_scroll->scrollTop() >= _scroll->scrollTopMax());
@@ -4687,26 +4702,33 @@ void ChatWidget::updateControlsGeometry() {
 		: _scroll->scrollTop()
 		? base::make_optional(takeTopDelta() + _scrollTopDelta)
 		: 0;
-	_topBar->resizeToWidth(contentWidth);
-	_topBarShadow->resize(contentWidth, st::lineWidth);
-	const auto tabsLeftSkip = _subsectionTabs
+	_topBar->moveToLeft(side, side);
+	_topBar->resizeToWidth(contentWidth - 2 * side);
+	_topBarShadow->resize(contentWidth, side ? 0 : st::lineWidth);
+	const auto tabsLeftSkip = withSide(_subsectionTabs
 		? _subsectionTabs->leftSkip()
-		: 0;
-	const auto tabsBottomSkip = _subsectionTabs
+		: 0);
+	const auto tabsBottomSkip = withSide(_subsectionTabs
 		? _subsectionTabs->bottomSkip()
-		: 0;
+		: 0);
 	const auto innerWidth = contentWidth - tabsLeftSkip;
 	const auto subsectionTabsTop = _topBar->bottomNoMargins();
+	_topControls->resizeToWidth(innerWidth - 2 * side);
 	const auto topControlsTop = subsectionTabsTop
-		+ (_subsectionTabs ? _subsectionTabs->topSkip() : 0);
-	_topControls->move(tabsLeftSkip, topControlsTop);
-	_topControls->resizeToWidth(innerWidth);
+		+ withSide(_subsectionTabs ? _subsectionTabs->topSkip() : 0)
+		+ std::min(_topControls->height(), side);
+	_topControls->move(tabsLeftSkip + side, topControlsTop);
 	const auto top = topControlsTop + _topControls->height();
 
-	auto bottom = height();
+	const auto controlsBottom = height() - side;
+	auto bottom = controlsBottom;
 	const auto bottomHeight = _bottom->contentHeight();
 	if (bottomHeight > 0) {
-		_bottom->setGeometry(0, bottom - bottomHeight, width(), bottomHeight);
+		_bottom->setGeometry(
+			side,
+			bottom - bottomHeight,
+			width() - 2 * side,
+			bottomHeight);
 		bottom -= bottomHeight;
 	}
 	if (isChoosingTheme()) {
@@ -4718,7 +4740,11 @@ void ChatWidget::updateControlsGeometry() {
 				- tabsBottomSkip
 				- (_suggestOptions ? st::historyReplyHeight : 0));
 		if (_kbScroll && _kbShown && keyboardRowsVisible() && _keyboard) {
-			_keyboard->resizeToWidth(innerWidth, maxFieldHeight);
+			const auto keyboardLeft = side ? side : tabsLeftSkip;
+			const auto keyboardWidth = side
+				? (contentWidth - 2 * side)
+				: innerWidth;
+			_keyboard->resizeToWidth(keyboardWidth, maxFieldHeight);
 			const auto keyboardReserve = std::min(
 				_keyboard->height(),
 				maxFieldHeight - (maxFieldHeight / 2));
@@ -4727,14 +4753,14 @@ void ChatWidget::updateControlsGeometry() {
 			const auto maxKbHeight = std::max(
 				0,
 				maxFieldHeight - _composeControls->fieldHeightCurrent());
-			_keyboard->resizeToWidth(innerWidth, maxKbHeight);
+			_keyboard->resizeToWidth(keyboardWidth, maxKbHeight);
 			const auto kbHeight = std::min(
 				_keyboard->height(),
 				maxKbHeight);
 			_kbScroll->setGeometry(
-				tabsLeftSkip,
+				keyboardLeft,
 				bottom - kbHeight,
-				innerWidth,
+				keyboardWidth,
 				kbHeight);
 			bottom -= kbHeight;
 		} else {
@@ -4749,12 +4775,18 @@ void ChatWidget::updateControlsGeometry() {
 	if (_suggestOptions) {
 		bottom -= st::historyReplyHeight;
 	}
+	_bottomIsland = (bottom < controlsBottom)
+		? QRect(side, bottom, contentWidth - 2 * side, controlsBottom - bottom)
+		: QRect();
+	if (_bottomIsland.isEmpty()) {
+		bottom = height();
+	}
 	bottom -= tabsBottomSkip;
 
 	const auto scrollHeight = bottom - top;
 	const auto scrollSize = QSize(innerWidth, scrollHeight);
 	// A resize may show a top bar and nest a relayout that must win.
-	_composeControls->move(0, composeTop);
+	_composeControls->move(side, composeTop);
 	_composeControlsTop = composeTop;
 	_scroll->move(tabsLeftSkip, top);
 	if (_scroll->size() != scrollSize) {
@@ -4793,22 +4825,64 @@ void ChatWidget::updateControlsGeometry() {
 	_cornerButtons.updatePositions();
 	_pullToNext->updateGeometry();
 	if (_membersDropdown) {
-		_membersDropdown->moveToLeft(0, _topBar->height());
+		_membersDropdown->moveToLeft(side, _topBar->bottomNoMargins());
 		_membersDropdown->setMaxHeight(countMembersDropdownHeightMax());
 	}
+	updateIslands();
+}
+
+void ChatWidget::updateIslands() {
+	if (!_islands) {
+		return;
+	}
+	const auto shown = !animatingShow();
+	_islands->setVisible(shown);
+	if (!shown) {
+		return;
+	}
+	const auto searching = (_composeSearch != nullptr);
+	if (_islandsOverSearch != searching) {
+		_islandsOverSearch = searching;
+		if (searching) {
+			_islands->raise();
+			_composeSearch->headerGeometryValue(
+			) | rpl::on_next([=] {
+				updateIslands();
+			}, _composeSearch->lifetime());
+		}
+	}
+	using Place = RealGram::Islands::ChatFrames::Place;
+	const auto side = RealGram::Islands::Inner();
+	const auto top = _scroll->y() - _topControls->height();
+	_islands->place(Place::Header, _composeSearch
+		? _composeSearch->headerGeometry()
+		: _topBar->geometry());
+	_islands->place(Place::Bars, QRect(
+		_scroll->x() + side,
+		top,
+		_scroll->width() - 2 * side,
+		_topControls->height()));
+	_islands->place(Place::Tabs, _subsectionTabs
+		? _subsectionTabs->geometry()
+		: QRect());
+	_islands->place(Place::Composer, _bottomIsland);
+	_islands->placeMessages(_scroll->geometry());
 }
 
 void ChatWidget::updateSubsectionTabsGeometry() {
 	if (!_subsectionTabs) {
 		return;
 	}
-	const auto subsectionTabsTop = _topBar->bottomNoMargins();
+	const auto side = RealGram::Islands::Inner();
+	const auto subsectionTabsTop = _topBar->bottomNoMargins() + side;
 	const auto scrollBottom = _scroll->y() + _scroll->height();
 	const auto areaHeight = scrollBottom
 		+ _subsectionTabs->bottomSkip()
+		- (_subsectionTabs->leftSkip() ? side : 0)
 		- subsectionTabsTop;
 	_subsectionTabs->setBoundingRect(
-		{ 0, subsectionTabsTop, width(), areaHeight });
+		{ side, subsectionTabsTop, width() - 2 * side, areaHeight });
+	updateIslands();
 }
 
 bool ChatWidget::contentOverlapped(const QRect &globalRect) {
@@ -4823,13 +4897,16 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 		return;
 	}
 
-	const auto aboveHeight = _topBar->height();
+	const auto side = RealGram::Islands::Inner();
+	const auto aboveHeight = side ? 0 : _topBar->height();
 	const auto bg = e->rect().intersected(
 		QRect(0, aboveHeight, width(), height() - aboveHeight));
 	SectionWidget::PaintBackground(controller(), _theme.get(), this, bg);
 
 	if (_suggestOptions && !_bottom->isButtonActive()) {
 		auto p = Painter(this);
+		p.translate(side, 0);
+		const auto width = [&] { return this->width() - 2 * side; };
 		const auto backy = _composeControlsTop
 			- st::historyReplyHeight;
 		const auto backh = st::historyReplyHeight;
@@ -4970,6 +5047,7 @@ void ChatWidget::showFinishedHook() {
 	}
 	_inner->showFinished();
 	updateSubsectionTabsGeometry();
+	updateIslands();
 	_topControls->show();
 	_topControls->finishAnimating();
 	if (_subsectionTabs) {
