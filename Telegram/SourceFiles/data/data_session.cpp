@@ -1786,6 +1786,7 @@ void Session::deleteConversationLocally(not_null<PeerData*> peer) {
 	};
 	if (const auto history = historyLoaded(peer)) {
 		if (history->folderKnown()) {
+			RealGram::Pins::Forget(history);
 			setChatPinned(history, FilterId(), false);
 		}
 		removeChatListEntry(history);
