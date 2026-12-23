@@ -1624,7 +1624,12 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 				for (; from < to; ++from) {
 					const auto &result = _hashtagResults[from];
 					bool selected = (from == (isPressed() ? _hashtagPressed : _hashtagSelected));
-					p.fillRect(0, 0, fullWidth, st::mentionHeight, selected ? st::mentionBgOver : currentBg());
+					const QBrush &over = st::mentionBgOver;
+					RealGram::Islands::FillRow(
+						p,
+						QRect(0, 0, fullWidth, st::mentionHeight),
+						currentBg(),
+						selected ? &over : nullptr);
 					result->row.paintRipple(p, 0, 0, fullWidth);
 					const auto &tag = result->tag;
 					if (selected) {

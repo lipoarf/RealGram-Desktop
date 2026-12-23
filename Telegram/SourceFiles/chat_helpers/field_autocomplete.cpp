@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "media/clip/media_clip_reader.h"
 #include "menu/menu_send.h" // SendMenu::FillSendMenu
+#include "realgram/islands/islands.h"
 #include "storage/storage_account.h"
 #include "ui/effects/message_sending_animation_common.h"
 #include "ui/effects/path_shift_gradient.h"
@@ -382,6 +383,10 @@ void FieldAutocomplete::paintEvent(QPaintEvent *e) {
 		return;
 	}
 
+	if (RealGram::Islands::Enabled()) {
+		RealGram::Islands::FillPanel(p, rect(), _st.bg);
+		return;
+	}
 	p.fillRect(rect(), _st.bg);
 }
 
@@ -906,7 +911,8 @@ void FieldAutocomplete::hideEphemeralHint() {
 }
 
 void FieldAutocomplete::setBoundings(QRect boundings) {
-	_boundings = boundings;
+	const auto inset = RealGram::Islands::Inner();
+	_boundings = boundings.marginsRemoved({ inset, inset, inset, 0 });
 	recount();
 }
 
@@ -1147,6 +1153,9 @@ void FieldAutocomplete::Inner::paintEvent(QPaintEvent *e) {
 }
 
 void FieldAutocomplete::Inner::paintShadow(QPainter &p, int top) {
+	if (RealGram::Islands::Enabled()) {
+		return;
+	}
 	const auto left = _adjustShadowLeft ? st::lineWidth : 0;
 	p.fillRect(left, top, width() - left, st::lineWidth, st::shadowFg);
 }
@@ -1284,12 +1293,12 @@ void FieldAutocomplete::Inner::paintRows(Painter &p, QRect clip) {
 		const auto textTop = top + st::mentionTop;
 		const auto selected = (i == _sel);
 		if (selected) {
-			p.fillRect(
-				0,
-				top,
-				width(),
-				st::mentionHeight,
-				st::mentionBgOver);
+			const QBrush &over = st::mentionBgOver;
+			RealGram::Islands::FillRow(
+				p,
+				QRect(0, top, width(), st::mentionHeight),
+				Qt::NoBrush,
+				&over);
 			if (!_hrows->empty() || isRemovableMentionRow(i)) {
 				const auto &icon = st::smallCloseIconOver;
 				const auto skip = (st::mentionHeight - icon.height()) / 2;

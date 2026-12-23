@@ -6,6 +6,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 */
 #include "realgram/islands/islands.h"
 
+#include "realgram/lib_ui/sections_gap.h"
 #include "realgram/realgram_storage.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/painter.h"
@@ -35,6 +36,9 @@ constexpr auto kRowSkipX = 5;
 constexpr auto kRowSkipY = 1;
 constexpr auto kRowRadius = 14;
 constexpr auto kShadowSteps = 6;
+constexpr auto kSectionRadius = 12;
+constexpr auto kSectionReach = 9;
+constexpr auto kSectionsGap = 26;
 
 // How far from the corner the bend starts, in radiuses.
 constexpr auto kBend = 1.52866483;
@@ -167,6 +171,14 @@ void TuneStyles() {
 	Set(st::defaultToast.radius, menu);
 	Set(st::defaultMultilineToast.radius, menu);
 	Set(st::defaultImportantTooltip.radius, Scaled(8));
+
+	Set(st::boxDividerHeight, Scaled(kSectionsGap));
+	Set(st::defaultBoxDividerLabelPadding, style::margins(
+		Scaled(22),
+		Scaled(kSectionReach + 7),
+		Scaled(22),
+		Scaled(kSectionReach + 11)));
+	SetSectionsRounding(Scaled(kSectionRadius), Scaled(kSectionReach));
 }
 
 } // namespace
@@ -281,6 +293,16 @@ void PaintShadow(QPainter &p, const QRect &panel) {
 
 QColor BorderColor() {
 	return Dark() ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 16);
+}
+
+void FillPanel(QPainter &p, const QRect &panel, const QBrush &brush) {
+	auto hq = PainterHighQualityEnabler(p);
+	const auto inset = st::lineWidth / 2.;
+	p.setPen(QPen(BorderColor(), st::lineWidth));
+	p.setBrush(brush);
+	p.drawPath(Rounded(
+		QRectF(panel).adjusted(inset, inset, -inset, -inset),
+		Radius()));
 }
 
 void FillRow(

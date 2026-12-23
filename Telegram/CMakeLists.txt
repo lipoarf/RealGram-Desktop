@@ -26,6 +26,18 @@ add_subdirectory(lib_icu)
 # AyuGram filters
 
 get_filename_component(src_loc SourceFiles REALPATH)
+
+# RealGram: some files of lib_ui are different here, see the note in sections_gap.h.
+get_target_property(realgram_lib_ui_sources lib_ui SOURCES)
+list(FILTER realgram_lib_ui_sources EXCLUDE REGEX "/ui/widgets/box_content_divider\\.cpp$")
+list(FILTER realgram_lib_ui_sources EXCLUDE REGEX "/ui/wrap/vertical_blocks\\.cpp$")
+list(APPEND realgram_lib_ui_sources
+    ${src_loc}/realgram/lib_ui/box_content_divider.cpp
+    ${src_loc}/realgram/lib_ui/sections_gap.cpp
+    ${src_loc}/realgram/lib_ui/sections_gap.h
+    ${src_loc}/realgram/lib_ui/vertical_blocks.cpp
+)
+set_property(TARGET lib_ui PROPERTY SOURCES ${realgram_lib_ui_sources})
 get_filename_component(res_loc Resources REALPATH)
 
 include(cmake/telegram_options.cmake)

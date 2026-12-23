@@ -43,6 +43,10 @@ void FillBase(QPainter &p, const QRect &rect);
 void PaintShadow(QPainter &p, const QRect &panel);
 [[nodiscard]] QColor BorderColor();
 
+// A panel that has nothing but its own background to make round, like a list
+// of suggestions over a message field.
+void FillPanel(QPainter &p, const QRect &panel, const QBrush &brush);
+
 // A row of a list: the highlight does not touch the list's sides.
 void FillRow(
 	QPainter &p,
