@@ -573,8 +573,8 @@ QString Autopilot::prompt(
 			facts += u"RealGram %1 (%2):\n"_q.arg(
 				release.version,
 				release.title);
-			for (const auto &[name, text] : release.items) {
-				facts += u"- "_q + name + u": "_q + text + '\n';
+			for (const auto &item : release.items) {
+				facts += u"- "_q + item.title + u": "_q + item.text + '\n';
 			}
 		}
 	}

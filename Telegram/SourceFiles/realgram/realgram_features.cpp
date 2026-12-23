@@ -11,10 +11,13 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/ai/ai_panel.h"
 #include "realgram/realgram_archive_box.h"
 #include "realgram/realgram_backup.h"
+#include "realgram/realgram_chats_box.h"
 #include "realgram/realgram_memory_box.h"
+#include "realgram/realgram_recap.h"
 #include "realgram/realgram_replies_box.h"
 #include "realgram/realgram_text.h"
 #include "realgram/realgram_translation_box.h"
+#include "realgram/realgram_update_box.h"
 #include "realgram/realgram_voices_box.h"
 #include "realgram/realgram_watchdog_box.h"
 #include "settings/settings_builder.h"
@@ -79,10 +82,20 @@ void BuildFeatures(Settings::Builder::SectionBuilder &builder) {
 				Ai::DigestRequest());
 		});
 	add(
+		u"recap"_q,
+		st::menuIconStats,
+		RecapTitle(),
+		[=] { ShowRecap(controller); });
+	add(
 		u"voices"_q,
 		st::menuIconSoundOn,
 		Text(u"Голоса"_q, u"Voices"_q),
 		[=] { controller->show(Box(VoicesBox)); });
+	add(
+		u"chats"_q,
+		st::menuIconChatBubble,
+		Text(u"Закрепы и удаление"_q, u"Pins and Deletion"_q),
+		[=] { controller->show(Box(ChatsBox)); });
 	add(
 		u"archive"_q,
 		st::menuIconRestore,
@@ -98,6 +111,11 @@ void BuildFeatures(Settings::Builder::SectionBuilder &builder) {
 		st::menuIconExport,
 		Text(u"Резервная копия"_q, u"Backup"_q),
 		[=] { controller->show(Box(BackupBox, controller)); });
+	add(
+		u"updates"_q,
+		st::menuIconDownload,
+		Text(u"Обновления"_q, u"Updates"_q),
+		[=] { controller->show(Box(UpdatesBox, controller)); });
 }
 
 } // namespace RealGram

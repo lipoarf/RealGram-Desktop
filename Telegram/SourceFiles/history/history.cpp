@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/editor/iv_editor_session.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "realgram/realgram_pins.h"
 #include "mainwidget.h"
 #include "mainwindow.h"
 #include "payments/payments_checkout_process.h"
@@ -2561,6 +2562,7 @@ void History::setFolderPointer(Data::Folder *folder) {
 		return;
 	}
 	if (isPinnedDialog(FilterId())) {
+		RealGram::Pins::Forget(this);
 		owner().setChatPinned(this, FilterId(), false);
 	}
 	const auto wasKnown = folderKnown();
@@ -2691,6 +2693,10 @@ void History::applyPinnedUpdate(const MTPDupdateDialogPinned &data) {
 			clearFolder();
 		}
 	}
+	if (!data.is_pinned() && RealGram::Pins::IsLocal(this)) {
+		return;
+	}
+	RealGram::Pins::Forget(this);
 	owner().setChatPinned(this, FilterId(), data.is_pinned());
 }
 

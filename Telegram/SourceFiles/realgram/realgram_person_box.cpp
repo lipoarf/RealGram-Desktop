@@ -46,7 +46,7 @@ constexpr auto kNewTalkAfter = TimeId(6 * 60 * 60);
 constexpr auto kEnoughTalks = 3;
 
 // "15 мая, через 12 дн. · исполнится 25"
-[[nodiscard]] QString BirthdayText(Data::Birthday birthday) {
+[[nodiscard]] QString BirthdayLine(Data::Birthday birthday) {
 	const auto today = QDate::currentDate();
 	const auto in = [&](int year) {
 		const auto result = QDate(year, birthday.month(), birthday.day());
@@ -272,7 +272,7 @@ void PersonBox(
 			AddFact(
 				container,
 				Text(u"День рождения"_q, u"Birthday"_q),
-				BirthdayText(birthday));
+				BirthdayLine(birthday));
 			facts = true;
 		}
 		const auto talks = CountTalks(state->recent);

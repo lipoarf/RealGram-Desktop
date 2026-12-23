@@ -94,6 +94,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_account.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "realgram/realgram_pins.h"
 #include "mainwidget.h"
 #include "mtproto/mtproto_config.h"
 #include "settings/sections/settings_premium.h"
@@ -480,7 +481,11 @@ void ApiWrap::checkFilterInvite(
 }
 
 void ApiWrap::savePinnedOrder(Data::Folder *folder) {
-	const auto &order = _session->data().pinnedChatsOrder(folder);
+	auto order = _session->data().pinnedChatsOrder(folder);
+	RealGram::Pins::SaveOrder(_session, folder, order);
+	order.erase(
+		ranges::remove_if(order, RealGram::Pins::IsLocal),
+		end(order));
 	const auto input = [](Dialogs::Key key) {
 		if (const auto history = key.history()) {
 			if (const auto channel = history->peer->asChannel()
@@ -1237,6 +1242,7 @@ mtpRequestId ApiWrap::sendPinnedDialogsRequest(
 				folder,
 				data.vmessages().v,
 				data.vdialogs().v);
+			RealGram::Pins::Restore(&_session->data(), folder);
 			_session->data().chatsListChanged(folder);
 			_session->data().notifyPinnedDialogsOrderUpdated();
 		});

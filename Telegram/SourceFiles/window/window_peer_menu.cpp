@@ -103,6 +103,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "menu/menu_mute.h"
 #include "menu/menu_ttl_validator.h"
 #include "mtproto/mtproto_config.h"
+#include "realgram/realgram_pins.h"
 #include "settings/sections/settings_advanced.h"
 #include "settings/sections/settings_premium.h"
 #include "settings/settings_common.h"
@@ -459,6 +460,20 @@ void TogglePinnedThread(
 	}
 	const auto owner = &entry->owner();
 	const auto isPinned = !entry->isPinnedDialog(FilterId());
+	if (const auto history = entry->asHistory()) {
+		const auto wasted = isPinned
+			&& !owner->pinnedCanPin(entry)
+			&& FindWastedPin(owner, history->folder());
+		if (!wasted && RealGram::Pins::Toggle(history, isPinned)) {
+			if (isPinned) {
+				controller->content()->dialogsToUp();
+			}
+			if (onToggled) {
+				onToggled();
+			}
+			return;
+		}
+	}
 	if (isPinned && PinnedLimitReached(controller, entry)) {
 		return;
 	}

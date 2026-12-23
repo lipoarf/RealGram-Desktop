@@ -81,6 +81,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "realgram/realgram_deletion.h"
+#include "realgram/realgram_pins.h"
 #include "mainwidget.h"
 #include "media/audio/media_audio.h"
 #include "media/player/media_player_instance.h" // instance()->play()
@@ -2857,7 +2859,7 @@ void Session::setPinnedFromEntryList(Dialogs::Key key, bool pinned) {
 	Expects(key.entry()->folderKnown());
 
 	const auto list = chatsListFor(key.entry())->pinned();
-	if (pinned) {
+	if (RealGram::Pins::Decide(key, pinned)) {
 		list->addPinned(key);
 	} else {
 		list->setPinned(key, false);
@@ -2887,6 +2889,7 @@ void Session::applyPinnedChats(
 		});
 	}
 	chatsList(folder)->pinned()->applyList(this, list);
+	RealGram::Pins::Restore(this, folder);
 	notifyPinnedDialogsOrderUpdated();
 }
 
@@ -2986,7 +2989,9 @@ bool Session::pinnedCanPin(not_null<Dialogs::Entry*> entry) const {
 		return pinnedChatsOrder(forum).size() < pinnedChatsLimit(forum);
 	} else {
 		const auto folder = entry->folder();
-		return pinnedChatsOrder(folder).size() < pinnedChatsLimit(folder);
+		const auto &order = pinnedChatsOrder(folder);
+		return int(order.size()) - RealGram::Pins::CountLocal(order)
+			< pinnedChatsLimit(folder);
 	}
 }
 
@@ -3035,9 +3040,9 @@ rpl::producer<int> Session::maxPinnedChatsLimitValue(
 	// premium-ly added chats from the pinned list because of sync issues.
 	return _session->appConfig().value(
 	) | rpl::map([folder, limits = Data::PremiumLimits(_session)] {
-		return folder
+		return RealGram::Pins::ExtraLimit() + (folder
 			? limits.dialogsFolderPinnedPremium()
-			: limits.dialogsPinnedPremium();
+			: limits.dialogsPinnedPremium());
 	});
 }
 
@@ -3469,7 +3474,7 @@ void Session::processMessagesDeleted(
 			affected->unknownMessageDeleted(messageId.v);
 		}
 	}
-	std::erase_if(toDestroy, SaveDeletedMessage);
+	std::erase_if(toDestroy, RealGram::DeletionNotice::Keep);
 	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);
 		for (const auto &item : toDestroy) {
@@ -3494,7 +3499,7 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 			historiesToCheck.emplace(history);
 		}
 	}
-	std::erase_if(toDestroy, SaveDeletedMessage);
+	std::erase_if(toDestroy, RealGram::DeletionNotice::Keep);
 	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);
 		for (const auto &item : toDestroy) {
