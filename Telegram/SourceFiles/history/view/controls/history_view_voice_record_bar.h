@@ -28,6 +28,10 @@ namespace Media::Capture {
 enum class Error : uchar;
 } // namespace Media::Capture
 
+namespace RealGram {
+class VoiceStrip;
+} // namespace RealGram
+
 namespace Speech {
 class Recognizer;
 } // namespace Speech
@@ -149,6 +153,8 @@ private:
 	void updateMessageGeometry();
 	void updateLockGeometry();
 	void updateTTLGeometry(TTLAnimationType type, float64 progress);
+	void updateVoiceStripGeometry();
+	void showVoiceStrip();
 
 	void recordUpdated(quint16 level, int samples);
 	void checkTipRequired();
@@ -265,6 +271,7 @@ private:
 	std::unique_ptr<Speech::Recognizer> _recognizer;
 	std::unique_ptr<VoiceLiveText> _liveText;
 	base::unique_qptr<Ui::RpWidget> _liveTextGhost;
+	std::unique_ptr<RealGram::VoiceStrip> _voiceStrip;
 
 	const style::font &_cancelFont;
 

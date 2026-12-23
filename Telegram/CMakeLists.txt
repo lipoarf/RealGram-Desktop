@@ -174,12 +174,20 @@ set(ayugram_files
         realgram/ai/ai_style.h
         realgram/ai/ai_text.cpp
         realgram/ai/ai_text.h
+        realgram/fx/voice_fx.cpp
+        realgram/fx/voice_fx.h
         realgram/realgram_ai_settings.cpp
         realgram/realgram_ai_settings.h
         realgram/realgram_autopilot_box.cpp
         realgram/realgram_autopilot_box.h
         realgram/realgram_edit_box.cpp
         realgram/realgram_edit_box.h
+        realgram/realgram_effects.cpp
+        realgram/realgram_effects.h
+        realgram/realgram_features.cpp
+        realgram/realgram_features.h
+        realgram/realgram_icons.cpp
+        realgram/realgram_icons.h
         realgram/realgram_session.cpp
         realgram/realgram_session.h
         realgram/realgram_storage.cpp
@@ -188,8 +196,14 @@ set(ayugram_files
         realgram/realgram_text.h
         realgram/realgram_themes_box.cpp
         realgram/realgram_themes_box.h
+        realgram/realgram_ui.cpp
+        realgram/realgram_ui.h
         realgram/realgram_updates.cpp
         realgram/realgram_updates.h
+        realgram/realgram_voice_strip.cpp
+        realgram/realgram_voice_strip.h
+        realgram/realgram_voices_box.cpp
+        realgram/realgram_voices_box.h
         ayu/ayu_infra.cpp
         ayu/ayu_infra.h
         ayu/utils/ayu_mapper.cpp

@@ -63,7 +63,8 @@ public:
 
 	void start(
 		Fn<void(Chunk)> externalProcessing = nullptr,
-		Fn<void(gsl::span<const int16>)> tap = nullptr);
+		Fn<void(gsl::span<const int16>)> tap = nullptr,
+		bool changesVoice = false);
 	void stop(Fn<void(Result&&)> callback = nullptr);
 	void pause(bool value, Fn<void(Result&&)> callback = nullptr);
 

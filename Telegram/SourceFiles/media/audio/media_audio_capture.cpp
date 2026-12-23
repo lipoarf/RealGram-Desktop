@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/audio/media_audio_capture_common.h"
 #include "media/audio/media_audio_ffmpeg_loader.h"
 #include "media/audio/media_audio_track.h"
+#include "realgram/realgram_effects.h"
 #include "webrtc/webrtc_environment.h"
 
 #include <al.h>
@@ -91,7 +92,8 @@ public:
 		Fn<void(Update)> updated,
 		Fn<void()> error,
 		Fn<void(Chunk)> externalProcessing,
-		Fn<void(gsl::span<const int16>)> tap);
+		Fn<void(gsl::span<const int16>)> tap,
+		bool changesVoice);
 	void stop(Fn<void(Result&&)> callback = nullptr);
 	void pause(bool value, Fn<void(Result&&)> callback);
 
@@ -111,6 +113,7 @@ private:
 
 	Fn<void(Chunk)> _externalProcessing;
 	Fn<void(gsl::span<const int16>)> _tap;
+	std::unique_ptr<RealGram::VoiceChanger> _voiceChanger;
 	Fn<void(Update)> _updated;
 	Fn<void()> _error;
 
@@ -140,7 +143,8 @@ Instance::Instance() : _inner(std::make_unique<Inner>(&_thread)) {
 
 void Instance::start(
 		Fn<void(Chunk)> externalProcessing,
-		Fn<void(gsl::span<const int16>)> tap) {
+		Fn<void(gsl::span<const int16>)> tap,
+		bool changesVoice) {
 	_updates.fire_done();
 	const auto id = Audio::Current().captureDeviceId();
 	InvokeQueued(_inner.get(), [=] {
@@ -152,7 +156,7 @@ void Instance::start(
 			crl::on_main(this, [=] {
 				_updates.fire_error(Error::Other);
 			});
-		}, externalProcessing, tap);
+		}, externalProcessing, tap, changesVoice);
 		crl::on_main(this, [=] {
 			_started = true;
 		});
@@ -321,9 +325,13 @@ void Instance::Inner::start(
 		Fn<void(Update)> updated,
 		Fn<void()> error,
 		Fn<void(Chunk)> externalProcessing,
-		Fn<void(gsl::span<const int16>)> tap) {
+		Fn<void(gsl::span<const int16>)> tap,
+		bool changesVoice) {
 	_externalProcessing = std::move(externalProcessing);
 	_tap = std::move(tap);
+	_voiceChanger = changesVoice
+		? std::make_unique<RealGram::VoiceChanger>(kCaptureFrequency)
+		: nullptr;
 	_updated = std::move(updated);
 	_error = std::move(error);
 	if (_paused) {
@@ -576,6 +584,23 @@ void Instance::Inner::stop(Fn<void(Result&&)> callback) {
 	}
 	_tap = nullptr;
 
+	auto voiceFades = false;
+	if (needResult
+		&& _voiceChanger
+		&& !_externalProcessing
+		&& !(_captured.size() % sizeof(short))
+		&& (d->fullSamples + int(_captured.size() / sizeof(short))
+			>= kCaptureFrequency)) {
+		// The last words are still held back by the changer, and a changed
+		// voice dies away by itself.
+		const auto tail = _voiceChanger->finish();
+		_captured.append(
+			reinterpret_cast<const char*>(tail.data()),
+			int(tail.size() * sizeof(int16)));
+		voiceFades = _voiceChanger->changesVoice();
+	}
+	_voiceChanger = nullptr;
+
 	// Write what is left
 	if (needResult && !_captured.isEmpty()) {
 		auto fadeSamples = kCaptureFadeInDuration * kCaptureFrequency / 1000;
@@ -589,10 +614,12 @@ void Instance::Inner::stop(Fn<void(Result&&)> callback) {
 			d->waveformPeak = 0;
 			d->waveform.clear();
 		} else {
-			float64 coef = 1. / fadeSamples, fadedFrom = 0;
-			for (short *ptr = ((short*)_captured.data()) + capturedSamples, *end = ptr - fadeSamples; ptr != end; ++fadedFrom) {
-				--ptr;
-				*ptr = int(base::SafeRound(fadedFrom * coef * *ptr));
+			if (!voiceFades) {
+				float64 coef = 1. / fadeSamples, fadedFrom = 0;
+				for (short *ptr = ((short*)_captured.data()) + capturedSamples, *end = ptr - fadeSamples; ptr != end; ++fadedFrom) {
+					--ptr;
+					*ptr = int(base::SafeRound(fadedFrom * coef * *ptr));
+				}
 			}
 			if (capturedSamples % d->srcSamples) {
 				int32 s = _captured.size();
@@ -684,18 +711,25 @@ void Instance::Inner::process() {
 		} else if (_paused) {
 			_captured.resize(s);
 			return;
-		} else if (_externalProcessing) {
+		}
+		const auto fresh = gsl::make_span(
+			reinterpret_cast<int16*>(_captured.data() + s),
+			samples);
+		if (_tap && !_externalProcessing) {
+			// Speech recognition hears the real voice.
+			_tap(fresh);
+		}
+		if (_voiceChanger) {
+			_voiceChanger->process(fresh);
+		}
+		if (_externalProcessing) {
 			_externalProcessing({
-				.finished = crl::now(),
+				.finished = crl::now()
+					- (_voiceChanger ? _voiceChanger->delay() : 0),
 				.samples = base::take(_captured),
 				.frequency = kCaptureFrequency,
 			});
 			return;
-		}
-		if (_tap) {
-			_tap(gsl::make_span(
-				reinterpret_cast<const int16*>(_captured.constData() + s),
-				samples));
 		}
 
 		// Count new recording level and update view

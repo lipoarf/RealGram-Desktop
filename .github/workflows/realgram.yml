@@ -255,7 +255,7 @@ jobs:
           # First, so that a mistake in them shows in minutes and not after the thousands of other files.
           cd TBuild/tdesktop/out
           ninja -f build-Release.ninja -t targets all | tr -d '\r' \
-            | grep -E 'Telegram\.dir.*[\\/](realgram[\\/].*|history_widget|history_inner_widget|history_view_context_menu|window_main_menu|window_peer_menu|main_session|settings_main)\.cpp\.obj: ' \
+            | grep -E 'Telegram\.dir.*[\\/](realgram[\\/].*|history_widget|history_inner_widget|history_view_context_menu|window_main_menu|window_peer_menu|main_session|settings_main|media_audio_capture|history_view_voice_record_bar|application|data_session)\.cpp\.obj: ' \
             | sed -E 's/: [^:]*$//' > own.txt
           cat own.txt
           test -s own.txt

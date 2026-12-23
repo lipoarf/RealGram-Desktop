@@ -39,6 +39,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/streaming/media_streaming_round_preview.h"
 #include "media/media_video_encode.h"
 #include "media/media_video_frames.h"
+#include "realgram/realgram_effects.h"
+#include "realgram/realgram_voice_strip.h"
 #include "settings/sections/settings_dictation.h"
 #include "speech/speech_catalog.h"
 #include "speech/speech_recognizer.h"
@@ -2577,6 +2579,37 @@ void VoiceRecordBar::updateLockGeometry() {
 			rect::right(me) - send.x(),
 			_lock->width() + st::historyRecordLockPosition.x()));
 	}
+	updateVoiceStripGeometry();
+}
+
+void VoiceRecordBar::updateVoiceStripGeometry() {
+	if (!_voiceStrip) {
+		return;
+	}
+	const auto me = Ui::MapFrom(
+		_outerContainer,
+		parentWidget(),
+		geometry());
+	const auto skip = st::historyRecordLiveSkip;
+	const auto top = (_liveText && !_liveText->isHidden())
+		? std::min(_liveText->y(), me.y())
+		: me.y();
+	_voiceStrip->place(
+		QPoint(me.x() + skip, top - skip),
+		me.width() - _lock->width() - 2 * skip);
+}
+
+void VoiceRecordBar::showVoiceStrip() {
+	if (!RealGram::Effects::Current().offersVoices) {
+		_voiceStrip = nullptr;
+		return;
+	} else if (!_voiceStrip) {
+		_voiceStrip = std::make_unique<RealGram::VoiceStrip>(
+			_outerContainer);
+	}
+	updateVoiceStripGeometry();
+	_voiceStrip->toggle(true);
+	orderControls();
 }
 
 void VoiceRecordBar::updateTTLGeometry(
@@ -2902,6 +2935,9 @@ void VoiceRecordBar::visibilityAnimate(bool show, Fn<void()> &&callback) {
 		_liveTextGhost = _liveText->createGhost();
 		_liveText = nullptr;
 	}
+	if (!show && _voiceStrip) {
+		_voiceStrip->toggle(false);
+	}
 	if (_send->type() == Ui::SendButton::Type::Round) {
 		_level->setType(VoiceRecordButton::Type::Round);
 	} else {
@@ -3075,6 +3111,10 @@ void VoiceRecordBar::startRecording() {
 		startRedCircleAnimation();
 
 		_recording = true;
+		if (!_paused.current()) {
+			RealGram::Effects::RecordingBegins();
+		}
+		showVoiceStrip();
 		if (_paused.current()) {
 			_paused = false;
 			if (_videoRecorder) {
@@ -3121,7 +3161,8 @@ void VoiceRecordBar::startRecording() {
 				(_videoRecorder
 					? _videoRecorder->audioChunkProcessor()
 					: nullptr),
-				(_recognizer ? _recognizer->tap() : nullptr));
+				(_recognizer ? _recognizer->tap() : nullptr),
+				true);
 			if (_lock->isLocked()) {
 				lockRecognizer();
 			}
@@ -3295,6 +3336,12 @@ void VoiceRecordBar::lockRecognizer() {
 			_liveText->shownValue(
 			) | rpl::then(_listenChanges.events() | rpl::map_to(false)));
 	}
+	rpl::merge(
+		_liveText->geometryValue() | rpl::to_empty,
+		_liveText->shownValue() | rpl::to_empty
+	) | rpl::on_next([=] {
+		updateVoiceStripGeometry();
+	}, _liveText->lifetime());
 	updateLockGeometry();
 	orderControls();
 }
@@ -3372,6 +3419,7 @@ void VoiceRecordBar::finish() {
 
 	_level->hide();
 	_listen = nullptr;
+	_voiceStrip = nullptr;
 
 	[[maybe_unused]] const auto s = takeTTLState();
 
@@ -3484,6 +3532,9 @@ void VoiceRecordBar::stopRecording(StopType type, bool ttlBeforeHide) {
 			_cancelRequests.fire({});
 		}));
 	} else if (type == StopType::Listen) {
+		if (_voiceStrip) {
+			_voiceStrip->toggle(false);
+		}
 		if (const auto recorder = _videoRecorder.get()) {
 			const auto weak = base::make_weak(recorder);
 			recorder->pause([=](Ui::RoundVideoResult data) {
@@ -3942,6 +3993,9 @@ void VoiceRecordBar::orderControls() {
 	stackUnder(_send.get());
 	if (_liveText) {
 		_liveText->raise();
+	}
+	if (_voiceStrip) {
+		_voiceStrip->raise();
 	}
 	_lock->raise();
 	_level->raise();

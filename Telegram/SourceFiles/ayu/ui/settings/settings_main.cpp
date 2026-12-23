@@ -5,6 +5,7 @@
 //
 // Copyright @Radolyn, 2026
 #include "realgram/realgram_ai_settings.h"
+#include "realgram/realgram_features.h"
 #include "realgram/realgram_text.h"
 #include "ayu/ui/settings/settings_main.h"
 
@@ -185,6 +186,7 @@ const auto kMeta = BuildHelper({
 	builder.addSkip();
 	BuildVersionInfo(builder);
 	BuildCategories(builder);
+	RealGram::BuildFeatures(builder);
 	BuildLinks(builder);
 });
 
