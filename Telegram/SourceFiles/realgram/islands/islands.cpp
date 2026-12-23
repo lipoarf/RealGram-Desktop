@@ -16,10 +16,15 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "ui/style/style_core_palette.h"
 #include "styles/palette.h"
 #include "styles/style_basic.h"
+#include "styles/style_boxes.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
+#include "styles/style_dialogs.h"
+#include "styles/style_info.h"
 #include "styles/style_layers.h"
+#include "styles/style_media_view.h"
 #include "styles/style_widgets.h"
+#include "styles/style_window.h"
 
 #include <QtGui/QPainter>
 
@@ -165,10 +170,28 @@ void TuneStyles() {
 	Set(st::buttonRadius, button);
 	Set(st::innerDropdownRadius, menu);
 	Set(st::emojiPanRadius, menu);
-	Set(st::defaultPopupMenu.radius, menu);
-	Set(st::popupMenuWithIcons.radius, menu);
-	Set(st::popupMenuExpandedSeparator.radius, menu);
-	Set(st::whoReadMenu.radius, menu);
+	Set(st::infoLayerTopBar.radius, box);
+	Set(st::shortInfoCover.radius, box);
+	Set(st::previewMenu.radius, box);
+	// Every style that is made from another one has its own copy of all.
+	for (const auto style : {
+		&st::defaultPopupMenu,
+		&st::popupMenuWithIcons,
+		&st::popupMenuExpandedSeparator,
+		&st::whoReadMenu,
+		&st::reactionMenu,
+		&st::historySponsorInfoMenu,
+		&st::foldersMenu,
+		&st::ownedStickerSetsMenu,
+		&st::dialogsSearchInMenu,
+		&st::windowTitlePopup,
+		&st::mediaviewPopupMenu,
+		&st::storiesPopupMenu,
+		&st::storiesPopupMenuWithIcons,
+		&st::storiesViewsMenu,
+	}) {
+		Set(style->radius, menu);
+	}
 	Set(st::defaultToast.radius, menu);
 	Set(st::defaultMultilineToast.radius, menu);
 	Set(st::defaultImportantTooltip.radius, Scaled(8));
