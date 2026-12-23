@@ -76,6 +76,7 @@ private:
 	void setupArchive();
 	void setupMenu();
 	void updateControlsGeometry();
+	[[nodiscard]] int sideSkip() const;
 	[[nodiscard]] int bottomSkip() const;
 	void updateInnerControlsGeometry();
 	void initResetScaleButton();

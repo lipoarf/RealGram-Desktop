@@ -1016,7 +1016,7 @@ void MainMenu::setupMenu() {
 }
 
 void MainMenu::resizeEvent(QResizeEvent *e) {
-	_inner->resizeToWidth(width());
+	_inner->resizeToWidth(width() - 2 * sideSkip());
 	updateControlsGeometry();
 }
 
@@ -1038,8 +1038,18 @@ void MainMenu::updateControlsGeometry() {
 		st::mainMenuCoverHeight - st::mainMenuCoverNameTop);
 	// Allow cover shadow over the scrolled content.
 	const auto top = st::mainMenuCoverHeight - st::lineWidth;
-	_scroll->setGeometry(0, top, width(), height() - top - bottomSkip());
+	const auto side = sideSkip();
+	_scroll->setGeometry(
+		side,
+		top,
+		width() - 2 * side,
+		height() - top - bottomSkip());
 	updateInnerControlsGeometry();
+}
+
+int MainMenu::sideSkip() const {
+	// Or the buttons cover the thin line around the menu.
+	return RealGram::Islands::Enabled() ? st::lineWidth : 0;
 }
 
 int MainMenu::bottomSkip() const {

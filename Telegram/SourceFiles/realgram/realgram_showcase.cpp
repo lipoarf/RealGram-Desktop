@@ -51,6 +51,12 @@ struct Chat {
 [[nodiscard]] std::vector<Chat> Chats() {
 	return {
 		{ u"Анна Смирнова"_q, 2, 0, {
+			{ true, u"Доброе утро"_q },
+			{ false, u"Доброе! Как выходные?"_q },
+			{ true, u"Отлично, катались на лыжах до самого вечера"_q },
+			{ false, u"Завидую. Я весь день разбирала шкаф"_q },
+			{ false, u"Зато нашла старые фотографии, потом покажу"_q },
+			{ true, u"Жду!"_q },
 			{ false, u"Привет! Ты уже видел, каким стал RealGram?"_q },
 			{ true, u"Нет ещё, а что там?"_q },
 			{ false, u"Всё в островках: список чатов, сам чат, поле ввода. "
@@ -131,6 +137,50 @@ struct Chat {
 		MTPlong()); // linked_community_id
 }
 
+[[nodiscard]] MTPMessage MakeMessage(
+		int id,
+		int64 person,
+		const Line &line,
+		TimeId date) {
+	using Flag = MTPDmessage::Flag;
+	return MTP_message(
+		MTP_flags(Flag::f_from_id | (line.out ? Flag::f_out : Flag())),
+		MTP_int(id),
+		MTP_peerUser(MTP_long(line.out ? int64(kSelfId) : person)),
+		MTPint(), // from_boosts_applied
+		MTPstring(), // from_rank
+		MTP_peerUser(MTP_long(person)),
+		MTPPeer(), // saved_peer_id
+		MTPMessageFwdHeader(),
+		MTPlong(), // via_bot_id
+		MTPlong(), // via_business_bot_id
+		MTPPeer(), // guestchat_via_from
+		MTPMessageReplyHeader(),
+		MTP_int(date),
+		MTP_string(line.text),
+		MTP_messageMediaEmpty(),
+		MTPReplyMarkup(),
+		MTPVector<MTPMessageEntity>(),
+		MTPint(), // views
+		MTPint(), // forwards
+		MTPMessageReplies(),
+		MTPint(), // edit_date
+		MTPstring(), // post_author
+		MTPlong(), // grouped_id
+		MTPMessageReactions(),
+		MTPVector<MTPRestrictionReason>(),
+		MTPint(), // ttl_period
+		MTPint(), // quick_reply_shortcut_id
+		MTPlong(), // effect
+		MTPFactCheck(),
+		MTPint(), // report_delivery_until_date
+		MTPlong(), // paid_message_stars
+		MTPSuggestedPost(),
+		MTPint(), // schedule_repeat_period
+		MTPstring(), // summary_from_language
+		MTPRichMessage());
+}
+
 [[nodiscard]] MTPDialogFilter MakeFolder(
 		int id,
 		const QString &name,
@@ -208,7 +258,10 @@ void Show::start() {
 			ShowAtTheEndMsgId);
 	};
 	const auto look = [=](const QString &theme) {
-		_steps.push_back([=] { resize(1100, 760); });
+		_steps.push_back([=] {
+			controller()->closeThirdSection();
+			resize(1100, 760);
+		});
 		_steps.push_back([=] { take(theme + u"-chat"_q); open(1); });
 		_steps.push_back([=] {
 			take(theme + u"-reply"_q);
@@ -217,6 +270,7 @@ void Show::start() {
 		});
 		_steps.push_back([=] {
 			take(theme + u"-search"_q);
+			controller()->searchMessages(QString(), Dialogs::Key());
 			open(2);
 			open(0);
 		});
@@ -328,19 +382,15 @@ void Show::fill() {
 		auto left = int(one.lines.size());
 		for (const auto &line : one.lines) {
 			--left;
-			auto fields = HistoryItemCommonFields();
-			fields.id = ++id;
-			fields.flags = MessageFlag::HistoryEntry | MessageFlag::HasFromId;
-			if (line.out) {
-				fields.flags |= MessageFlag::Outgoing;
-			}
-			fields.from = peerFromUser(UserId(line.out ? kSelfId : person));
-			fields.date = base::unixtime::now()
-				- (one.minutesAgo + left) * 60;
-			history->addNewLocalMessage(
-				std::move(fields),
-				TextWithEntities{ line.text },
-				MTP_messageMediaEmpty());
+			// As from the server: a chat does not show the local ones.
+			data.addNewMessage(
+				MakeMessage(
+					++id,
+					person,
+					line,
+					base::unixtime::now() - (one.minutesAgo + left) * 60),
+				MessageFlags(),
+				NewMessageType::Unread);
 		}
 		history->markLoadedAtTop();
 		history->applyDialogFields(
