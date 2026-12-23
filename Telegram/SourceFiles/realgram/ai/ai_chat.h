@@ -37,6 +37,8 @@ public:
 	[[nodiscard]] PeerData *focus() const;
 	[[nodiscard]] const std::vector<Entry> &entries() const;
 	[[nodiscard]] rpl::producer<> changes() const;
+	// An answer is on its way.
+	[[nodiscard]] bool busy() const;
 
 	void send(const QString &text);
 	void clear();

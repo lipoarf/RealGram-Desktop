@@ -15,6 +15,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/realgram_memory_box.h"
 #include "realgram/realgram_recap.h"
 #include "realgram/realgram_replies_box.h"
+#include "realgram/realgram_talk.h"
 #include "realgram/realgram_text.h"
 #include "realgram/realgram_translation_box.h"
 #include "realgram/realgram_update_box.h"
@@ -46,6 +47,11 @@ void BuildFeatures(Settings::Builder::SectionBuilder &builder) {
 			.onClick = std::move(callback),
 		});
 	};
+	add(
+		u"talk"_q,
+		st::menuIconBot,
+		TalkTitle(),
+		[=] { ShowTalk(controller); });
 	add(
 		u"replies"_q,
 		st::menuIconReply,

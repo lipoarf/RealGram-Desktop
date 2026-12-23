@@ -20,6 +20,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/realgram_memory_box.h"
 #include "realgram/realgram_person_box.h"
 #include "realgram/realgram_replies_box.h"
+#include "realgram/realgram_talk.h"
 #include "realgram/realgram_text.h"
 #include "realgram/realgram_translation_box.h"
 #include "ui/controls/send_button.h"
@@ -349,6 +350,14 @@ void ShowAssistant(
 			: title));
 		raw->setInnerSize(QSize(Scaled(400), Scaled(560)), true);
 		raw->setMenuAllowed([=](const Ui::Menu::MenuCallback &callback) {
+			if (!focus) {
+				callback(TalkTitle(), [=] {
+					if (const auto window = session->tryResolveWindow()) {
+						window->window().activate();
+						ShowTalk(window);
+					}
+				}, &st::menuIconSoundOn);
+			}
 			callback(
 				Text(u"Очистить чат"_q, u"Clear Chat"_q),
 				[=] { chat->clear(); },

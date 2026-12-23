@@ -103,6 +103,10 @@ rpl::producer<> Chat::changes() const {
 	return _changes.events();
 }
 
+bool Chat::busy() const {
+	return _busyId != 0;
+}
+
 QString Chat::storageKey() const {
 	return u"ai.chat.%1.%2"_q.arg(
 		AccountId(_session),

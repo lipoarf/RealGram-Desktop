@@ -20,6 +20,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/realgram_ui.h"
 #include "realgram/recap/recap_counter.h"
 #include "realgram/recap/recap_pages.h"
+#include "storage/localimageloader.h"
 #include "storage/storage_media_prepare.h"
 #include "ui/chat/attach/attach_prepare.h"
 #include "ui/effects/animations.h"
@@ -777,7 +778,7 @@ void RecapLayer::showMore() {
 			? Text(u"Показать имена"_q, u"Show Names"_q)
 			: Text(u"Скрыть имена"_q, u"Hide Names"_q)),
 		[=] { _hideNames = !_hideNames; rebuild(); },
-		_hideNames ? &st::menuIconShow : &st::menuIconStealth);
+		_hideNames ? &st::menuIconProfile : &st::menuIconStealth);
 	_menu->addAction(
 		Text(u"Пересчитать"_q, u"Count Again"_q),
 		[=] { _counter->start(true); },

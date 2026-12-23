@@ -226,6 +226,8 @@ set(ayugram_files
         realgram/realgram_memory_box.h
         realgram/realgram_notice.cpp
         realgram/realgram_notice.h
+        realgram/realgram_orb.cpp
+        realgram/realgram_orb.h
         realgram/realgram_person_box.cpp
         realgram/realgram_person_box.h
         realgram/realgram_pins.cpp
@@ -238,8 +240,14 @@ set(ayugram_files
         realgram/realgram_replies_box.h
         realgram/realgram_session.cpp
         realgram/realgram_session.h
+        realgram/realgram_speaker.cpp
+        realgram/realgram_speaker.h
         realgram/realgram_storage.cpp
         realgram/realgram_storage.h
+        realgram/realgram_talk.cpp
+        realgram/realgram_talk.h
+        realgram/realgram_talk_scene.cpp
+        realgram/realgram_talk_scene.h
         realgram/realgram_text.cpp
         realgram/realgram_text.h
         realgram/realgram_themes_box.cpp
