@@ -178,6 +178,8 @@ set(ayugram_files
         realgram/ai/ai_messages.h
         realgram/ai/ai_panel.cpp
         realgram/ai/ai_panel.h
+        realgram/ai/ai_person.cpp
+        realgram/ai/ai_person.h
         realgram/ai/ai_style.cpp
         realgram/ai/ai_style.h
         realgram/ai/ai_text.cpp
@@ -188,22 +190,36 @@ set(ayugram_files
         realgram/ai/ai_watchdog.h
         realgram/fx/voice_fx.cpp
         realgram/fx/voice_fx.h
+        realgram/recap/recap_count.cpp
+        realgram/recap/recap_count.h
+        realgram/recap/recap_pages.cpp
+        realgram/recap/recap_pages.h
         realgram/realgram_ai_settings.cpp
         realgram/realgram_ai_settings.h
+        realgram/realgram_archive_box.cpp
+        realgram/realgram_archive_box.h
         realgram/realgram_autopilot_box.cpp
         realgram/realgram_autopilot_box.h
+        realgram/realgram_backup.cpp
+        realgram/realgram_backup.h
         realgram/realgram_edit_box.cpp
         realgram/realgram_edit_box.h
         realgram/realgram_effects.cpp
         realgram/realgram_effects.h
         realgram/realgram_features.cpp
         realgram/realgram_features.h
+        realgram/realgram_glyphs.cpp
+        realgram/realgram_glyphs.h
         realgram/realgram_icons.cpp
         realgram/realgram_icons.h
+        realgram/realgram_kept.cpp
+        realgram/realgram_kept.h
         realgram/realgram_memory_box.cpp
         realgram/realgram_memory_box.h
         realgram/realgram_notice.cpp
         realgram/realgram_notice.h
+        realgram/realgram_person_box.cpp
+        realgram/realgram_person_box.h
         realgram/realgram_replies_box.cpp
         realgram/realgram_replies_box.h
         realgram/realgram_session.cpp

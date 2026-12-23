@@ -38,6 +38,22 @@ void AddHero(
 	const style::icon &icon,
 	const QString &about);
 
+// A person's picture, name and a line about them.
+void AddPersonHero(
+	not_null<Ui::VerticalLayout*> container,
+	not_null<PeerData*> peer,
+	const QString &status);
+
+struct BarItem {
+	not_null<const style::icon*> icon;
+	QString title;
+	Fn<void()> callback;
+};
+// Rounded buttons side by side, each an icon over a word.
+void AddActionBar(
+	not_null<Ui::VerticalLayout*> container,
+	std::vector<BarItem> items);
+
 void AddHeader(
 	not_null<Ui::VerticalLayout*> container,
 	const QString &text);

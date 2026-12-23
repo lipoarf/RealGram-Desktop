@@ -17,6 +17,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/realgram_icons.h"
 #include "realgram/realgram_text.h"
 #include "settings/settings_common.h"
+#include "ui/effects/ripple_animation.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
 #include "ui/layers/generic_box.h"
@@ -179,6 +180,93 @@ void TextRow::paintEvent(QPaintEvent *e) {
 	paintRipple(p, 0, 0);
 }
 
+class BarButton final : public Ui::RippleButton {
+public:
+	BarButton(QWidget *parent, const BarItem &item);
+
+protected:
+	void paintEvent(QPaintEvent *e) override;
+	QImage prepareRippleMask() const override;
+
+private:
+	const not_null<const style::icon*> _icon;
+	const QString _title;
+
+};
+
+BarButton::BarButton(QWidget *parent, const BarItem &item)
+: RippleButton(parent, st::defaultRippleAnimation)
+, _icon(item.icon)
+, _title(item.title) {
+	setAccessibleName(_title);
+	setClickedCallback([=, callback = item.callback] {
+		crl::on_main(this, callback);
+	});
+}
+
+void BarButton::paintEvent(QPaintEvent *e) {
+	auto p = QPainter(this);
+	{
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::windowBgOver);
+		p.drawRoundedRect(rect(), Scaled(10), Scaled(10));
+	}
+	paintRipple(p, 0, 0);
+	const auto &font = st::normalFont;
+	const auto skip = Scaled(3);
+	const auto top = (height() - _icon->height() - skip - font->height) / 2;
+	_icon->paint(
+		p,
+		(width() - _icon->width()) / 2,
+		top,
+		width(),
+		st::windowActiveTextFg->c);
+	p.setFont(font);
+	p.setPen(st::windowActiveTextFg);
+	p.drawText(
+		QRect(0, top + _icon->height() + skip, width(), font->height),
+		font->elided(_title, width() - Scaled(8)),
+		style::al_top);
+}
+
+QImage BarButton::prepareRippleMask() const {
+	return Ui::RippleAnimation::RoundRectMask(size(), Scaled(10));
+}
+
+class ActionBar final : public Ui::RpWidget {
+public:
+	ActionBar(QWidget *parent, const std::vector<BarItem> &items);
+
+protected:
+	int resizeGetHeight(int newWidth) override;
+
+private:
+	std::vector<not_null<BarButton*>> _buttons;
+
+};
+
+ActionBar::ActionBar(QWidget *parent, const std::vector<BarItem> &items)
+: RpWidget(parent) {
+	for (const auto &item : items) {
+		_buttons.push_back(Ui::CreateChild<BarButton>(this, item));
+	}
+}
+
+int ActionBar::resizeGetHeight(int newWidth) {
+	const auto height = Scaled(60);
+	const auto skip = Scaled(8);
+	const auto padding = st::boxRowPadding.left();
+	const auto count = int(_buttons.size());
+	const auto available = newWidth - 2 * padding - (count - 1) * skip;
+	for (auto i = 0; i != count; ++i) {
+		const auto from = padding + i * skip + (available * i) / count;
+		const auto till = padding + i * skip + (available * (i + 1)) / count;
+		_buttons[i]->setGeometry(from, 0, till - from, height);
+	}
+	return height;
+}
+
 void AddHeroWith(
 		not_null<Ui::VerticalLayout*> container,
 		const QString &about,
@@ -258,6 +346,65 @@ void AddHero(
 			const QRect &rect) {
 		PaintColoredIcon(p, rect, colors, *icon);
 	});
+}
+
+void AddPersonHero(
+		not_null<Ui::VerticalLayout*> container,
+		not_null<PeerData*> peer,
+		const QString &status) {
+	const auto size = Scaled(90);
+	const auto &nameFont = st::boxTitleFont;
+	const auto &statusFont = st::normalFont;
+	const auto skip = Scaled(8);
+	Ui::AddSkip(container);
+	const auto hero = container->add(object_ptr<Ui::RpWidget>(container));
+	hero->resize(
+		hero->width(),
+		size + skip + nameFont->height + statusFont->height);
+	const auto userpic = hero->lifetime().make_state<Ui::PeerUserpicView>();
+	hero->paintRequest() | rpl::on_next([=] {
+		auto p = Painter(hero);
+		const auto width = hero->width();
+		const auto padding = st::boxRowPadding.left();
+		peer->paintUserpicLeft(
+			p,
+			*userpic,
+			(width - size) / 2,
+			0,
+			width,
+			size);
+		const auto line = [&](
+				const style::font &font,
+				const style::color &color,
+				int top,
+				const QString &text) {
+			p.setFont(font);
+			p.setPen(color);
+			p.drawText(
+				QRect(padding, top, width - 2 * padding, font->height),
+				font->elided(text, width - 2 * padding),
+				style::al_top);
+		};
+		line(nameFont, st::windowFg, size + skip, peer->name());
+		line(
+			statusFont,
+			st::windowSubTextFg,
+			size + skip + nameFont->height,
+			status);
+	}, hero->lifetime());
+	peer->session().downloaderTaskFinished() | rpl::on_next([=] {
+		hero->update();
+	}, hero->lifetime());
+	Ui::AddSkip(container);
+}
+
+void AddActionBar(
+		not_null<Ui::VerticalLayout*> container,
+		std::vector<BarItem> items) {
+	Ui::AddSkip(container);
+	container->add(object_ptr<ActionBar>(container, items));
+	Ui::AddSkip(container);
+	Ui::AddSkip(container);
 }
 
 void AddHeader(

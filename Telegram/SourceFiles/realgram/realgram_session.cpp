@@ -11,6 +11,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/ai/ai_autopilot.h"
 #include "realgram/ai/ai_guest.h"
 #include "realgram/ai/ai_watchdog.h"
+#include "realgram/realgram_kept.h"
 #include "realgram/realgram_updates.h"
 
 namespace RealGram {
@@ -21,6 +22,7 @@ void StartSession(not_null<Main::Session*> session) {
 	session->lifetime().make_state<Ai::Autopilot>(session);
 	session->lifetime().make_state<Ai::Guest>(session);
 	session->lifetime().make_state<Ai::Watchdog>(session);
+	Kept::StartClearing(session);
 }
 
 } // namespace RealGram

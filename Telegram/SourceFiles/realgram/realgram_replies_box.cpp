@@ -487,12 +487,14 @@ void RepliesBox(not_null<Ui::GenericBox*> box, Controller controller) {
 
 		AddHeader(container, Text(u"Где включён"_q, u"Where It Is On"_q));
 		const auto chats = Loaded(session, AutoReplyChats(session));
+		auto latest = entries;
+		ranges::reverse(latest);
 		for (const auto &chat : chats) {
 			const auto last = ranges::find(
-				entries | ranges::views::reverse,
+				latest,
 				chat->id,
 				&Journal::Entry::chat);
-			const auto none = (last == ranges::rend(entries));
+			const auto none = (last == end(latest));
 			const auto group = Manners::GroupOf(session, chat->id);
 			AddPeerRow(container, chat, none
 				? Text(u"Ещё не отвечал"_q, u"No replies yet"_q)
@@ -694,12 +696,14 @@ void GuestBox(not_null<Ui::GenericBox*> box, Controller controller) {
 		AddHeader(container, Text(
 			u"Кто может звать ИИ"_q,
 			u"Who Can Call the AI"_q));
+		auto latest = entries;
+		ranges::reverse(latest);
 		for (const auto &chat : Loaded(session, GuestAi::Chats(session))) {
 			const auto last = ranges::find(
-				entries | ranges::views::reverse,
+				latest,
 				chat->id,
 				&Journal::Entry::chat);
-			AddPeerRow(container, chat, (last == ranges::rend(entries))
+			AddPeerRow(container, chat, (last == end(latest))
 				? Text(u"Ещё не звали"_q, u"Not called yet"_q)
 				: OneLine(Journal::EntryText(*last)), [=] { actions(chat); });
 		}

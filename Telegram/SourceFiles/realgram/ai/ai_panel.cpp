@@ -18,6 +18,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "realgram/ai/ai_config.h"
 #include "realgram/ai/ai_guest.h"
 #include "realgram/realgram_memory_box.h"
+#include "realgram/realgram_person_box.h"
 #include "realgram/realgram_replies_box.h"
 #include "realgram/realgram_text.h"
 #include "realgram/realgram_translation_box.h"
@@ -451,6 +452,12 @@ void FillChatMenu(not_null<Ui::PopupMenu*> menu, not_null<PeerData*> chat) {
 		Text(u"Спросить о чате"_q, u"Ask About the Chat"_q),
 		[=] { ShowAssistant(session, chat); },
 		&st::menuIconBot);
+	if (HasPersonCard(chat)) {
+		menu->addAction(
+			Text(u"Карточка человека"_q, u"Person Card"_q),
+			show(PersonBox),
+			&st::menuIconProfile);
+	}
 	if (CanAutoReply(chat)) {
 		menu->addAction(
 			(AutoReplyEnabled(chat)

@@ -45,6 +45,23 @@ void addDeletedMessage(const DeletedMessage &message);
 void removeDeletedMessage(ID userId, ID dialogId, ID messageId);
 void clearDeletedMessages(ID userId, ID dialogId, ID topicId);
 
+// RealGram: what is kept in all of an account's chats at once.
+struct KeptCount {
+	ID dialogId = 0;
+	int count = 0;
+	ID size = 0;
+};
+[[nodiscard]] std::vector<DeletedMessage> getLatestDeletedMessages(
+	ID userId,
+	int totalLimit);
+[[nodiscard]] std::vector<EditedMessage> getLatestEditedMessages(
+	ID userId,
+	int totalLimit);
+[[nodiscard]] std::vector<KeptCount> countDeletedMessages(ID userId);
+[[nodiscard]] std::vector<KeptCount> countEditedMessages(ID userId);
+// Zero is every chat, every time.
+void removeKeptMessages(ID userId, ID dialogId, int keptBefore);
+
 [[nodiscard]] std::vector<RegexFilter> getAllRegexFilters();
 [[nodiscard]] RegexFilter getById(std::vector<char> id);
 [[nodiscard]] std::vector<RegexFilter> getShared();

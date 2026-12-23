@@ -488,6 +488,94 @@ std::vector<T> getAllT() {
 	}
 }
 
+std::vector<DeletedMessage> getLatestDeletedMessages(
+		ID userId,
+		int totalLimit) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		return storage.get_all<DeletedMessage>(
+			where(column<DeletedMessage>(&DeletedMessage::userId) == userId),
+			order_by(column<DeletedMessage>(&DeletedMessage::fakeId)).desc(),
+			limit(totalLimit));
+	} catch (const std::exception &ex) {
+		LOG(("Failed to get latest deleted messages: %1").arg(ex.what()));
+		return {};
+	}
+}
+
+std::vector<EditedMessage> getLatestEditedMessages(
+		ID userId,
+		int totalLimit) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		return storage.get_all<EditedMessage>(
+			where(column<EditedMessage>(&EditedMessage::userId) == userId),
+			order_by(column<EditedMessage>(&EditedMessage::fakeId)).desc(),
+			limit(totalLimit));
+	} catch (const std::exception &ex) {
+		LOG(("Failed to get latest edited messages: %1").arg(ex.what()));
+		return {};
+	}
+}
+
+template <typename Message>
+std::vector<KeptCount> countKeptMessages(ID userId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		auto result = std::vector<KeptCount>();
+		const auto rows = storage.select(
+			columns(
+				column<Message>(&Message::dialogId),
+				count(column<Message>(&Message::fakeId)),
+				total(length(column<Message>(&Message::text)))),
+			where(column<Message>(&Message::userId) == userId),
+			group_by(column<Message>(&Message::dialogId)));
+		for (const auto &row : rows) {
+			result.push_back({
+				.dialogId = std::get<0>(row),
+				.count = std::get<1>(row),
+				.size = static_cast<ID>(std::get<2>(row)),
+			});
+		}
+		return result;
+	} catch (const std::exception &ex) {
+		LOG(("Failed to count kept messages: %1").arg(ex.what()));
+		return {};
+	}
+}
+
+std::vector<KeptCount> countDeletedMessages(ID userId) {
+	return countKeptMessages<DeletedMessage>(userId);
+}
+
+std::vector<KeptCount> countEditedMessages(ID userId) {
+	return countKeptMessages<EditedMessage>(userId);
+}
+
+template <typename Message>
+void removeKeptMessagesOf(ID userId, ID dialogId, int keptBefore) {
+	storage.remove_all<Message>(where(
+		column<Message>(&Message::userId) == userId
+		and (column<Message>(&Message::dialogId) == dialogId or dialogId == 0)
+		and (column<Message>(&Message::entityCreateDate) < keptBefore or keptBefore == 0)));
+}
+
+void removeKeptMessages(ID userId, ID dialogId, int keptBefore) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		storage.begin_transaction();
+		removeKeptMessagesOf<DeletedMessage>(userId, dialogId, keptBefore);
+		removeKeptMessagesOf<EditedMessage>(userId, dialogId, keptBefore);
+		storage.commit();
+	} catch (const std::exception &ex) {
+		try {
+			storage.rollback();
+		} catch (...) {
+		}
+		LOG(("Failed to remove kept messages: %1").arg(ex.what()));
+	}
+}
+
 std::vector<RegexFilter> getAllRegexFilters() {
 	return getAllT<RegexFilter>();
 }

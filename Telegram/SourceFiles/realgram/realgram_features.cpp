@@ -9,6 +9,8 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "main/main_session.h"
 #include "realgram/ai/ai_digest.h"
 #include "realgram/ai/ai_panel.h"
+#include "realgram/realgram_archive_box.h"
+#include "realgram/realgram_backup.h"
 #include "realgram/realgram_memory_box.h"
 #include "realgram/realgram_replies_box.h"
 #include "realgram/realgram_text.h"
@@ -81,6 +83,21 @@ void BuildFeatures(Settings::Builder::SectionBuilder &builder) {
 		st::menuIconSoundOn,
 		Text(u"Голоса"_q, u"Voices"_q),
 		[=] { controller->show(Box(VoicesBox)); });
+	add(
+		u"archive"_q,
+		st::menuIconRestore,
+		Text(u"Удалённые и изменённые"_q, u"Deleted and Edited"_q),
+		[=] { controller->show(Box(ArchiveBox, controller)); });
+	add(
+		u"storage"_q,
+		st::menuIconDelete,
+		Text(u"Хранилище"_q, u"Storage"_q),
+		[=] { controller->show(Box(StorageBox, controller)); });
+	add(
+		u"backup"_q,
+		st::menuIconExport,
+		Text(u"Резервная копия"_q, u"Backup"_q),
+		[=] { controller->show(Box(BackupBox, controller)); });
 }
 
 } // namespace RealGram
