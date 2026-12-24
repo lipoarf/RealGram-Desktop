@@ -84,6 +84,7 @@ infoProfileTopBarActionLiveStream: icon{{ "profile/live_stream-23x23", windowBol
 infoProfileTopBarActionStory: icon{{ "profile/add_story-23x23", windowBoldFg }};
 infoProfileTopBarActionSetPhoto: icon{{ "photo_editor/camera-24x24", windowBoldFg }};
 infoProfileTopBarActionEditInfo: icon{{ "profile/edit_info-23x23", windowBoldFg }};
+infoProfileTopBarActionDesign: icon{{ "profile/design-23x23", windowBoldFg }};
 infoProfileTopBarTopicStatusButton: RoundButton(defaultTableSmallButton) {
 	radius: 4px;
 }

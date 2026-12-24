@@ -94,6 +94,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_account.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "realgram/profile/profile_card.h"
 #include "realgram/realgram_pins.h"
 #include "realgram/realgram_timed.h"
 #include "mainwidget.h"
@@ -6114,7 +6115,7 @@ void ApiWrap::saveSelfBio(const QString &text) {
 		MTP_flags(MTPaccount_UpdateProfile::Flag::f_about),
 		MTPstring(),
 		MTPstring(),
-		MTP_string(text)
+		MTP_string(RealGram::Profile::WithCode(_session, text))
 	)).done([=](const MTPUser &result) {
 		_bio.requestId = 0;
 

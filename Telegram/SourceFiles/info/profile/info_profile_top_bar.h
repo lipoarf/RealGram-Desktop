@@ -84,6 +84,10 @@ class Key;
 enum class Wrap;
 } //namespace Info
 
+namespace RealGram::Profile {
+class Cover;
+} // namespace RealGram::Profile
+
 namespace Ui::Menu {
 struct MenuCallback;
 } //namespace Ui::Menu
@@ -274,6 +278,12 @@ private:
 	[[nodiscard]] auto effectiveCollectible()
 	const -> std::shared_ptr<Data::EmojiStatusCollectible>;
 
+	// RealGram: the person's banner or a glow in the colours of the picture.
+	void setupCover();
+	[[nodiscard]] bool coverShown() const;
+	[[nodiscard]] QRect framedUserpicGeometry() const;
+	void paintCover(QPainter &p, const QRect &clip);
+
 	const not_null<PeerData*> _peer;
 	Data::ForumTopic *_topic = nullptr;
 	const Key _key;
@@ -346,6 +356,7 @@ private:
 	rpl::variable<float64> _progress = 0.;
 	bool _roundEdges = true;
 
+	std::unique_ptr<RealGram::Profile::Cover> _cover;
 	rpl::variable<std::optional<QColor>> _edgeColor;
 	bool _hasGradientBg = false;
 	std::optional<QColor> _solidBg;

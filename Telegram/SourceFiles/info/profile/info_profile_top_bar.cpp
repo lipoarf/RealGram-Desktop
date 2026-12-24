@@ -71,6 +71,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "mainwindow.h"
 #include "realgram/islands/islands.h"
+#include "realgram/profile/profile_box.h"
+#include "realgram/profile/profile_cover.h"
 #include "media/stories/media_stories_post.h"
 #include "menu/menu_mute.h"
 #include "settings/sections/settings_premium.h"
@@ -500,6 +502,7 @@ TopBar::TopBar(
 , _backToggles(std::move(descriptor.backToggles)) {
 	setObjectName(u"profileTopBar"_q);
 	_peer->updateFull();
+	setupCover();
 	_communityEffect = (_source == Source::Community);
 	if (const auto broadcast = _peer->monoforumBroadcast()) {
 		broadcast->updateFull();
@@ -638,6 +641,7 @@ TopBar::TopBar(
 
 	rpl::merge(
 		style::PaletteChanged(),
+		(_cover ? _cover->changes() : rpl::producer<>(rpl::never<>())),
 		_peer->session().data().giftUpdates() | rpl::filter([=](
 				const Data::GiftUpdate &update) {
 			if (update.action == Data::GiftUpdate::Action::Pin) {
@@ -713,7 +717,8 @@ void TopBar::adjustColors(const std::optional<QColor> &edgeColor) {
 	constexpr auto kMinContrast = 5.5;
 	const auto shouldOverride = [&](const style::color &color) {
 		return edgeColor
-			&& (kMinContrast > Ui::CountContrast(color->c, *edgeColor));
+			&& (coverShown()
+				|| kMinContrast > Ui::CountContrast(color->c, *edgeColor));
 	};
 	const auto collectible = effectiveCollectible();
 	const auto shouldOverrideTitle = shouldOverride(_title->st().textFg);
@@ -842,7 +847,9 @@ void TopBar::updateCollectibleStatus() {
 	_cachedGradient = QImage();
 	_basePatternImage = QImage();
 	_lastUserpicRect = QRect();
-	const auto patternEmojiId = _localPatternEmojiId
+	const auto patternEmojiId = (_cover && _cover->banner())
+		? DocumentId()
+		: _localPatternEmojiId
 		? *_localPatternEmojiId
 		: collectible && collectible->patternDocumentId
 		? collectible->patternDocumentId
@@ -878,6 +885,9 @@ void TopBar::updateCollectibleStatus() {
 				colorProfile->palette.back(),
 				colorProfile->palette.size() == 1 ? Qt::white : Qt::black,
 				0.2);
+		}
+		if (coverShown()) {
+			return Ui::BlendColors(_cover->edge(), Qt::black, 0.2);
 		}
 		return std::nullopt;
 	}();
@@ -915,6 +925,8 @@ void TopBar::updateCollectibleStatus() {
 		? std::optional<QColor>(collectible->edgeColor)
 		: (colorProfile && !colorProfile->bg.empty())
 		? std::optional<QColor>(colorProfile->bg.front())
+		: coverShown()
+		? std::optional<QColor>(_cover->edge())
 		: std::nullopt);
 }
 
@@ -2118,6 +2130,8 @@ std::optional<Data::ColorProfileSet> TopBar::effectiveColorProfile() const {
 			*_localColorProfileIndex)
 		: _source == Source::Preview
 		? std::nullopt
+		: (_cover && _cover->banner())
+		? std::nullopt
 		: _peer->session().api().peerColors().colorProfileFor(_peer);
 }
 
@@ -2127,7 +2141,61 @@ auto TopBar::effectiveCollectible() const
 		? _localCollectible
 		: _localColorProfileIndex
 		? nullptr
+		: (_cover && _cover->banner())
+		? nullptr
 		: _peer->emojiStatusId().collectible;
+}
+
+void TopBar::setupCover() {
+	if (_source == Source::Preview || _savedMessages || _topic) {
+		return;
+	}
+	using Cover = RealGram::Profile::Cover;
+	_cover = std::make_unique<Cover>(Cover::Descriptor{
+		.parent = this,
+		.peer = _peer,
+		.paused = _gifPausedChecker,
+		.frameArea = [=] { return framedUserpicGeometry(); },
+		.glow = true,
+	});
+}
+
+bool TopBar::coverShown() const {
+	if (!_cover) {
+		return false;
+	} else if (_cover->banner()) {
+		return true;
+	}
+	const auto colorProfile = effectiveColorProfile();
+	return _cover->glow()
+		&& !effectiveCollectible()
+		&& (!colorProfile || colorProfile->bg.empty());
+}
+
+QRect TopBar::framedUserpicGeometry() const {
+	using Cover = RealGram::Profile::Cover;
+	const auto geometry = userpicGeometry();
+	const auto extent = Cover::FrameExtent(geometry.width());
+	return geometry + QMargins(extent, extent, extent, extent);
+}
+
+void TopBar::paintCover(QPainter &p, const QRect &clip) {
+	p.save();
+	if (clipTouchesRoundedCorners(clip)) {
+		if (_cachedClipPath.isEmpty()) {
+			const auto radius = st::boxRadius;
+			_cachedClipPath.addRoundedRect(
+				rect() + QMargins{ 0, 0, 0, radius + 1 },
+				radius,
+				radius);
+		}
+		p.setRenderHint(QPainter::Antialiasing);
+		p.setClipPath(_cachedClipPath);
+	}
+	const auto full = QSize(width(), std::max(maximumHeight(), height()));
+	p.translate(0, (height() - full.height()) / 2);
+	_cover->paint(p, full);
+	p.restore();
 }
 
 bool TopBar::clipTouchesRoundedCorners(const QRect &clip) const {
@@ -3173,7 +3241,9 @@ void TopBar::paintEvent(QPaintEvent *e) {
 				offset);
 		}
 	}
-	if (!_hasGradientBg) {
+	if (coverShown()) {
+		paintCover(p, clipBounds);
+	} else if (!_hasGradientBg) {
 		paintEdges(p, clipBounds);
 	} else {
 		const auto x = (width()
@@ -3208,9 +3278,20 @@ void TopBar::paintEvent(QPaintEvent *e) {
 		paintPinnedToTopGifts(p, clipBounds, geometry);
 	}
 
-	if (clipBounds.intersects(geometry)) {
+	if (clipBounds.intersects(framedUserpicGeometry())) {
 		paintUserpic(p, geometry);
+		if (_cover) {
+			_cover->paintFrame(
+				p,
+				geometry,
+				AyuUserpic::ComputeRadiusF(geometry.width()),
+				_hasStories);
+		}
 		paintStoryOutline(p, geometry);
+		if (_cover) {
+			p.setOpacity(1.);
+			_cover->paintMark(p, geometry);
+		}
 	}
 
 	paintTabSubtitle(p);
@@ -3341,7 +3422,9 @@ void TopBar::setupButtons(
 
 std::optional<QColor> TopBar::buttonsColorOverride() const {
 	const auto edgeColor = _edgeColor.current();
-	return edgeColor
+	return coverShown()
+		? std::make_optional(st::groupCallMembersFg->c)
+		: edgeColor
 		? std::make_optional(ContentColorOverBackground(*edgeColor))
 		: std::nullopt;
 }
@@ -3434,6 +3517,7 @@ void TopBar::fillTopBarMenu(
 			.section = Dialogs::EntryState::Section::Profile,
 		},
 		addAction);
+	RealGram::Profile::FillMenu(controller, peer, addAction);
 }
 
 void TopBar::updateVideoUserpic() {
@@ -4219,7 +4303,16 @@ rpl::producer<QString> TopBar::nameValue() const {
 
 TopBarActionButtonStyle TopBar::mapActionStyle(
 		std::optional<QColor> c) const {
-	if (c) {
+	if (c && coverShown()) {
+		// Like glass, or the picture behind is cut into pieces.
+		return TopBarActionButtonStyle{
+			.bgColor = (c->lightnessF() < 0.24)
+				? QColor(255, 255, 255, 40)
+				: QColor(0, 0, 0, 62),
+			.fgColor = st::groupCallMembersFg->c,
+			.shadowColor = std::nullopt,
+		};
+	} else if (c) {
 		return TopBarActionButtonStyle{
 			.bgColor = Ui::BlendColors(
 				*c,

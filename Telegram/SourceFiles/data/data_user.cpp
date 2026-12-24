@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "realgram/profile/profile_card.h"
 #include "storage/localstorage.h"
 #include "storage/storage_account.h"
 #include "storage/storage_user_photos.h"
@@ -1074,7 +1075,9 @@ void ApplyUserUpdate(
 		: update.is_phone_calls_available()
 		? UserData::CallsStatus::Enabled
 		: UserData::CallsStatus::Disabled);
-	user->setAbout(qs(update.vabout().value_or_empty()));
+	user->setAbout(RealGram::Profile::TakeAbout(
+		user,
+		qs(update.vabout().value_or_empty())));
 	user->setCommonChatsCount(update.vcommon_chats_count().v);
 	user->setPeerGiftsCount(update.vstargifts_count().value_or_empty());
 	user->setMainProfileTab(Data::ParseProfileTab(update.vmain_tab()));

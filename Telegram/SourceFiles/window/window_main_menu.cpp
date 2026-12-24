@@ -90,9 +90,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 #include "ayu/ui/settings/settings_main.h"
 #include "ayu/utils/telegram_helpers.h"
+#include "ayu/ui/ayu_userpic.h"
 #include "realgram/ai/ai_panel.h"
 #include "realgram/islands/islands.h"
 #include "realgram/islands/islands_frame.h"
+#include "realgram/profile/profile_cover.h"
 #include "realgram/realgram_text.h"
 #include "boxes/abstract_box.h"
 #include "lang_auto.h"
@@ -138,6 +140,10 @@ public:
 	[[nodiscard]] rpl::producer<int> rightSkipValue() const {
 		return _rightSkip.value();
 	}
+	void setColorOverride(std::optional<QColor> color) {
+		_colorOverride = color;
+		update();
+	}
 
 private:
 	void paintEvent(QPaintEvent *e) override;
@@ -153,6 +159,7 @@ private:
 
 	QString _unreadBadge;
 	bool _unreadBadgeStale = false;
+	std::optional<QColor> _colorOverride;
 
 };
 
@@ -213,7 +220,7 @@ void MainMenu::ToggleAccountsButton::paintEvent(QPaintEvent *e) {
 		_toggledAnimation.value(_toggled ? 1. : 0.));
 
 	auto hq = PainterHighQualityEnabler(p);
-	p.fillPath(path, st::windowSubTextFg);
+	p.fillPath(path, _colorOverride.value_or(st::windowSubTextFg->c));
 
 	paintUnreadBadge(p);
 }
@@ -367,6 +374,7 @@ MainMenu::MainMenu(
 		!RealGram::Islands::Enabled());
 
 	setupUserpicButton();
+	setupBanner();
 	setupAccountsToggle();
 	setupSetEmojiStatus();
 	setupAccounts();
@@ -492,6 +500,7 @@ MainMenu::MainMenu(
 						radius));
 				} else {
 					p.fillRect(r, st::mainMenuBg);
+					paintBanner(p, snowRaw->rect());
 					drawName(p);
 				}
 				snow->paint(p, snowRaw->rect());
@@ -1128,8 +1137,58 @@ void MainMenu::paintEvent(QPaintEvent *e) {
 		p.fillRect(clip, st::mainMenuBg);
 	}
 	if (cover.intersects(clip)) {
+		paintBanner(p, cover);
 		drawName(p);
 	}
+}
+
+void MainMenu::setupBanner() {
+	using Cover = RealGram::Profile::Cover;
+	_banner = std::make_unique<Cover>(Cover::Descriptor{
+		.parent = this,
+		.peer = _controller->session().user(),
+		.paused = [=] { return !_controller->widget()->isActive(); },
+		.frameArea = [=] {
+			return QRect(0, 0, width(), st::mainMenuCoverHeight);
+		},
+	});
+	rpl::single(rpl::empty) | rpl::then(
+		_banner->changes()
+	) | rpl::on_next([=] {
+		const auto shown = _banner->banner();
+		_toggleAccounts->setColorOverride(shown
+			? std::make_optional(QColor(255, 255, 255, 200))
+			: std::nullopt);
+		_setEmojiStatus->setTextColorOverride(shown
+			? std::make_optional(QColor(255, 255, 255, 200))
+			: std::nullopt);
+		update();
+	}, lifetime());
+}
+
+void MainMenu::paintBanner(Painter &p, const QRect &cover) {
+	if (_banner->banner()) {
+		p.save();
+		if (const auto radius = RealGram::Islands::Radius()) {
+			// Inside of the thin line around the menu.
+			const auto line = st::lineWidth;
+			p.setRenderHint(QPainter::Antialiasing);
+			p.setClipPath(
+				RealGram::Islands::Rounded(
+					QRectF(rect()).adjusted(line, line, -line, -line),
+					radius - line),
+				Qt::IntersectClip);
+			p.setClipRect(cover, Qt::IntersectClip);
+		}
+		_banner->paint(p, cover.size());
+		p.restore();
+	}
+	const auto geometry = QRectF(_userpicButton->geometry());
+	_banner->paintFrame(
+		p,
+		geometry,
+		AyuUserpic::ComputeRadiusF(geometry.width()),
+		false);
 }
 
 void MainMenu::drawName(Painter &p) {
@@ -1147,7 +1206,7 @@ void MainMenu::drawName(Painter &p) {
 		moveBadge();
 	}
 	p.setFont(st::semiboldFont);
-	p.setPen(st::windowBoldFg);
+	p.setPen(_banner->banner() ? QColor(255, 255, 255) : st::windowBoldFg->c);
 	const auto badgeWidth = _badge->widget()
 		? _badge->widget()->width()
 		: 0;

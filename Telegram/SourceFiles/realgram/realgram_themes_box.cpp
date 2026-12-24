@@ -8,21 +8,24 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 
 #include "core/application.h"
 #include "core/core_settings.h"
-#include "data/data_wall_paper.h"
+#include "core/file_utilities.h"
 #include "lang/lang_keys.h"
-#include "mainwidget.h"
 #include "realgram/realgram_text.h"
-#include "storage/localstorage.h"
+#include "realgram/realgram_themes.h"
+#include "realgram/realgram_ui.h"
+#include "settings/settings_common.h"
 #include "ui/abstract_button.h"
 #include "ui/image/image_prepare.h"
 #include "ui/layers/generic_box.h"
 #include "ui/painter.h"
-#include "ui/style/style_core_color.h"
+#include "ui/vertical_list.h"
+#include "ui/widgets/buttons.h"
+#include "ui/wrap/vertical_layout.h"
 #include "window/themes/window_theme.h"
-#include "window/themes/window_themes_embedded.h"
 #include "window/window_session_controller.h"
 
 #include "styles/style_layers.h"
+#include "styles/style_settings.h"
 #include "styles/style_widgets.h"
 
 namespace RealGram {
@@ -30,164 +33,247 @@ namespace {
 
 constexpr auto kColumns = 4;
 
-struct Variant {
-	QString accent;
-	QString wallpaper;
+// Things in a small picture have to be larger to be seen.
+constexpr auto kPreviewUnits = 220.;
+
+struct State {
+	rpl::variable<QString> current;
+	rpl::variable<bool> dark;
 };
 
-struct Theme {
-	QString russian;
-	QString english;
-	Variant day;
-	Variant night;
+// A small chat in the colours of the theme with the theme's name under it.
+struct Tile {
+	QString name;
+	QImage background;
+	QColor accent;
+	bool dark = false;
+	bool own = false;
 };
 
-[[nodiscard]] const std::vector<Theme> &Themes() {
-	static const auto result = std::vector<Theme>{
-	{
-			u"RealGram"_q,
-			u"RealGram"_q,
-			{ u"7b5cff"_q, u"c9b8ff~ead9ff~b4c6ff~f3d6f5"_q },
-			{ u"9d84ff"_q, u"1b1240~2a1658~101a3d~2c0f3f"_q },
-		},
-		{
-			u"Неон"_q,
-			u"Neon"_q,
-			{ u"0091ea"_q, u"b5f4ff~e2c6ff~c4fff0~d6d0ff"_q },
-			{ u"00e5ff"_q, u"0a0016~12002b~00121f~0b0b2a"_q },
-		},
-		{
-			u"Аврора"_q,
-			u"Aurora"_q,
-			{ u"00a884"_q, u"9be7d8~b8e0ff~d5f5c8~8fd3f4"_q },
-			{ u"2ee6b6"_q, u"062b2b~0b2340~0c3324~041b2e"_q },
-		},
-		{
-			u"Океан"_q,
-			u"Ocean"_q,
-			{ u"1e88e5"_q, u"a8d8ff~bfc8ff~9fe8f0~c7e3ff"_q },
-			{ u"4fa8ff"_q, u"07162e~0a2346~061e2a~101538"_q },
-		},
-		{
-			u"Закат"_q,
-			u"Sunset"_q,
-			{ u"f0603c"_q, u"ffc9a8~ffb3c7~ffe0a3~f7a8b8"_q },
-			{ u"ff8a65"_q, u"2e0f12~3a1426~2b1a0a~1f0b1e"_q },
-		},
-		{
-			u"Сакура"_q,
-			u"Sakura"_q,
-			{ u"e0508f"_q, u"ffc7dd~f0d0ff~ffdde6~e6c9f5"_q },
-			{ u"ff7eb6"_q, u"2a0c1c~24102f~300f22~1a0b26"_q },
-		},
-		{
-			u"Лес"_q,
-			u"Forest"_q,
-			{ u"2e9b4f"_q, u"c5e6b0~a9d9a0~e0eec0~b7dcb4"_q },
-			{ u"5fd37f"_q, u"0b1d10~132a16~0d2018~172612"_q },
-		},
-		{
-			u"Графит"_q,
-			u"Graphite"_q,
-			{ u"4f5d6e"_q, u"d9dee5~c9cfd8~e3e6ea~cdd3db"_q },
-			{ u"a0aec0"_q, u"14171c~1c2027~101317~181b21"_q },
-		},
-	};
-	return result;
+void PaintBubble(
+		QPainter &p,
+		const QRectF &rect,
+		const QColor &bg,
+		const QColor &lines,
+		bool out) {
+	const auto radius = style::ConvertFloatScale(7.);
+	const auto tail = style::ConvertFloatScale(2.5);
+	auto path = QPainterPath();
+	path.setFillRule(Qt::WindingFill);
+	path.addRoundedRect(rect, radius, radius);
+	path.addRoundedRect(
+		out
+			? QRectF(
+				rect.right() - 2 * radius,
+				rect.bottom() - 2 * radius,
+				2 * radius,
+				2 * radius)
+			: QRectF(
+				rect.left(),
+				rect.bottom() - 2 * radius,
+				2 * radius,
+				2 * radius),
+		tail,
+		tail);
+	p.setPen(Qt::NoPen);
+	p.setBrush(bg);
+	p.drawPath(path);
+
+	const auto line = style::ConvertFloatScale(3.);
+	const auto left = rect.left() + style::ConvertFloatScale(7.);
+	const auto width = rect.width() - style::ConvertFloatScale(14.);
+	p.setBrush(lines);
+	p.drawRoundedRect(
+		QRectF(
+			left,
+			rect.top() + style::ConvertFloatScale(7.),
+			width,
+			line),
+		line / 2.,
+		line / 2.);
+	p.drawRoundedRect(
+		QRectF(
+			left,
+			rect.bottom() - style::ConvertFloatScale(7.) - line,
+			width * 0.6,
+			line),
+		line / 2.,
+		line / 2.);
 }
 
-[[nodiscard]] std::vector<QColor> Colors(const Variant &variant) {
-	auto result = std::vector<QColor>();
-	for (const auto &part : variant.wallpaper.split('~')) {
-		result.push_back(QColor('#' + part));
-	}
-	return result;
-}
-
-void Apply(
-		not_null<Window::SessionController*> controller,
-		const Theme &theme) {
-	using namespace Window::Theme;
-
-	auto &settings = Core::App().settings();
-	settings.setSystemAccentColorEnabled(false);
-	auto &accents = settings.themesAccentColors();
-	const auto day = QColor('#' + theme.day.accent);
-	const auto night = QColor('#' + theme.night.accent);
-	accents.set(EmbeddedType::DayBlue, day);
-	accents.set(EmbeddedType::Default, day);
-	accents.set(EmbeddedType::Night, night);
-	accents.set(EmbeddedType::NightGreen, night);
-	Local::writeSettings();
-
-	const auto dark = IsNightMode();
-	ApplyDefaultWithPath(dark
-		? u":/gui/night.tdesktop-theme"_q
-		: u":/gui/day-blue.tdesktop-theme"_q);
-	KeepApplied();
-
-	const auto &variant = dark ? theme.night : theme.day;
-	if (const auto paper = Data::WallPaper::FromColorsSlug(
-			variant.wallpaper)) {
-		controller->content()->setChatBackground(*paper);
-	}
-}
-
-void PaintTheme(
+void PaintTile(
 		QPainter &p,
 		QSize size,
-		const Theme &theme,
-		const QImage &background,
-		const QColor &accent) {
+		const Tile &tile,
+		bool chosen,
+		float64 over) {
 	auto hq = PainterHighQualityEnabler(p);
-	const auto skip = style::ConvertScale(4);
-	const auto height = size.height() - st::normalFont->height - 2 * skip;
-	const auto card = QRect(skip, 0, size.width() - 2 * skip, height);
-	const auto radius = style::ConvertScale(10);
+	const auto ring = style::ConvertFloatScale(2.);
+	const auto skip = style::ConvertFloatScale(6.);
+	const auto text = st::normalFont->height;
+	const auto card = QRectF(
+		skip,
+		skip,
+		size.width() - 2 * skip,
+		size.height() - text - style::ConvertFloatScale(8.) - 2 * skip);
+	const auto radius = style::ConvertFloatScale(12.);
+
+	if (chosen) {
+		const auto away = style::ConvertFloatScale(3.5);
+		p.setPen(QPen(st::windowActiveTextFg->c, ring));
+		p.setBrush(Qt::NoBrush);
+		p.drawRoundedRect(
+			card.marginsAdded({ away, away, away, away }),
+			radius + away,
+			radius + away);
+	}
 
 	auto path = QPainterPath();
 	path.addRoundedRect(card, radius, radius);
 	p.save();
-	p.setClipPath(path);
-	p.drawImage(card, background);
+	p.setClipPath(path, Qt::IntersectClip);
+	if (!tile.background.isNull()) {
+		p.drawImage(card, tile.background);
+	} else {
+		p.fillRect(card, st::windowBgOver);
+	}
 	p.restore();
 
-	const auto bubble = style::ConvertScale(16);
-	const auto margin = style::ConvertScale(10);
-	p.setPen(Qt::NoPen);
-	p.setBrush(st::msgInBg);
-	p.drawRoundedRect(
-		card.x() + margin,
-		card.y() + margin,
-		card.width() / 2,
-		bubble,
-		bubble / 2.,
-		bubble / 2.);
-	p.setBrush(accent);
-	p.drawRoundedRect(
-		card.x() + card.width() - margin - card.width() / 2,
-		card.y() + card.height() - margin - bubble,
-		card.width() / 2,
-		bubble,
-		bubble / 2.,
-		bubble / 2.);
+	if (tile.own && tile.background.isNull()) {
+		const auto center = card.center();
+		const auto half = style::ConvertFloatScale(9.);
+		auto pen = QPen(st::windowActiveTextFg->c, style::ConvertFloatScale(2.4));
+		pen.setCapStyle(Qt::RoundCap);
+		p.setPen(pen);
+		p.drawLine(center - QPointF(half, 0), center + QPointF(half, 0));
+		p.drawLine(center - QPointF(0, half), center + QPointF(0, half));
+	} else {
+		const auto margin = style::ConvertFloatScale(8.);
+		const auto width = card.width() * 0.56;
+		const auto height = style::ConvertFloatScale(25.);
+		PaintBubble(
+			p,
+			QRectF(card.x() + margin, card.y() + margin, width, height),
+			tile.dark ? QColor(0x21, 0x2A, 0x3A) : QColor(255, 255, 255),
+			tile.dark ? QColor(255, 255, 255, 90) : QColor(0, 0, 0, 60),
+			false);
+		PaintBubble(
+			p,
+			QRectF(
+				card.right() - margin - width,
+				card.bottom() - margin - height,
+				width,
+				height),
+			tile.accent,
+			QColor(255, 255, 255, 190),
+			true);
+	}
+	if (over > 0.) {
+		p.setPen(Qt::NoPen);
+		p.setBrush(QColor(255, 255, 255, int(26 * over)));
+		p.drawRoundedRect(card, radius, radius);
+	}
 
-	p.setFont(st::normalFont);
-	p.setPen(st::windowFg);
+	const auto &font = chosen ? st::semiboldFont : st::normalFont;
+	p.setFont(font);
+	p.setPen(chosen ? st::windowActiveTextFg : st::windowFg);
 	p.drawText(
-		QRect(0, height + skip, size.width(), st::normalFont->height),
-		Text(theme.russian, theme.english),
+		QRect(0, size.height() - text, size.width(), text),
+		font->elided(tile.name, size.width()),
 		style::al_top);
 }
 
-} // namespace
-
-void ApplyTheme(not_null<Window::SessionController*> controller, int index) {
-	const auto &list = Themes();
-	if (index >= 0 && index < int(list.size())) {
-		Apply(controller, list[index]);
-	}
+void SetupTile(
+		not_null<Ui::AbstractButton*> button,
+		const QString &name,
+		Fn<Tile()> make,
+		rpl::producer<bool> chosen,
+		rpl::producer<> changes) {
+	struct Painted {
+		std::optional<Tile> tile;
+		bool chosen = false;
+		bool hovered = false;
+		Ui::Animations::Simple over;
+	};
+	const auto painted = button->lifetime().make_state<Painted>();
+	button->setAccessibleName(name);
+	std::move(chosen) | rpl::on_next([=](bool value) {
+		painted->chosen = value;
+		button->update();
+	}, button->lifetime());
+	std::move(changes) | rpl::on_next([=] {
+		painted->tile = std::nullopt;
+		button->update();
+	}, button->lifetime());
+	button->events() | rpl::on_next([=](not_null<QEvent*> e) {
+		const auto enter = (e->type() == QEvent::Enter);
+		if (enter || e->type() == QEvent::Leave) {
+			painted->hovered = enter;
+			painted->over.start(
+				[=] { button->update(); },
+				enter ? 0. : 1.,
+				enter ? 1. : 0.,
+				st::defaultToggle.duration);
+		}
+	}, button->lifetime());
+	button->paintRequest() | rpl::on_next([=] {
+		// Only what is seen is drawn: there are dozens of pictures.
+		if (!painted->tile) {
+			painted->tile = make();
+		}
+		auto p = QPainter(button);
+		PaintTile(
+			p,
+			button->size(),
+			*painted->tile,
+			painted->chosen,
+			painted->over.value(painted->hovered ? 1. : 0.));
+	}, button->lifetime());
 }
+
+[[nodiscard]] TilesDescriptor Tiles(int count) {
+	return {
+		.count = count,
+		.columns = kColumns,
+		.height = style::ConvertScale(128),
+		.skip = style::ConvertScale(8),
+		.side = st::boxRowPadding.left() - style::ConvertScale(6),
+	};
+}
+
+[[nodiscard]] QString NameOf(const Theme &theme) {
+	return Text(theme.russian, theme.english);
+}
+
+void ChoosePicture(
+		not_null<Ui::GenericBox*> box,
+		Fn<void(QImage)> chosen) {
+	FileDialog::GetOpenPath(
+		box.get(),
+		tr::lng_choose_image(tr::now),
+		FileDialog::ImagesOrAllFilter(),
+		crl::guard(box, [=](const FileDialog::OpenResult &result) {
+			if (result.paths.isEmpty() && result.remoteContent.isEmpty()) {
+				return;
+			}
+			auto read = Images::Read({
+				.path = (result.paths.isEmpty()
+					? QString()
+					: result.paths.front()),
+				.content = result.remoteContent,
+				.forceOpaque = true,
+			}).image;
+			if (read.isNull()) {
+				box->showToast(Text(
+					u"Не получилось открыть эту картинку"_q,
+					u"This picture could not be opened"_q));
+				return;
+			}
+			chosen(std::move(read));
+		}));
+}
+
+} // namespace
 
 void ThemesBox(
 		not_null<Ui::GenericBox*> box,
@@ -195,45 +281,127 @@ void ThemesBox(
 	box->setTitle(rpl::single(Text(u"Темы RealGram"_q, u"RealGram Themes"_q)));
 	box->setWidth(st::boxWideWidth);
 
-	const auto &themes = Themes();
-	const auto dark = Window::Theme::IsNightMode();
-	const auto grid = box->addRow(object_ptr<Ui::RpWidget>(box));
-	const auto width = st::boxWideWidth
-		- st::boxRowPadding.left()
-		- st::boxRowPadding.right();
-	const auto cell = QSize(width / kColumns, style::ConvertScale(124));
-	const auto rows = (int(themes.size()) + kColumns - 1) / kColumns;
-	grid->resize(width, rows * cell.height());
+	const auto container = box->verticalLayout();
+	const auto state = box->lifetime().make_state<State>();
+	const auto refresh = [=] {
+		state->dark = Window::Theme::IsNightMode();
+		state->current = CurrentThemeId();
+	};
+	refresh();
+	Window::Theme::IsNightModeValue() | rpl::on_next([=] {
+		// The program is still being repainted now.
+		crl::on_main(box, refresh);
+	}, box->lifetime());
 
-	for (auto i = 0, count = int(themes.size()); i != count; ++i) {
-		const auto &theme = themes[i];
-		const auto &variant = dark ? theme.night : theme.day;
-		const auto accent = QColor('#' + variant.accent);
-		const auto background = Images::GenerateGradient(
-			QSize(60, 60),
-			Colors(variant));
-		const auto button = Ui::CreateChild<Ui::AbstractButton>(grid);
-		button->setAccessibleName(Text(theme.russian, theme.english));
-		button->resize(cell);
-		button->move(
-			(i % kColumns) * cell.width(),
-			(i / kColumns) * cell.height());
-		button->paintRequest() | rpl::on_next([=, &theme] {
-			auto p = QPainter(button);
-			PaintTheme(
-				p,
-				button->size(),
-				theme,
-				background,
-				accent);
-		}, button->lifetime());
-		button->setClickedCallback([=, &theme] {
-			Apply(controller, theme);
-			box->closeBox();
+	const auto apply = [=](const Theme &theme) {
+		ApplyTheme(controller, theme);
+		refresh();
+	};
+	const auto isCurrent = [=](const Theme &theme) {
+		const auto picture = theme.day.wallpaper.isEmpty();
+		return rpl::combine(
+			state->current.value(),
+			state->dark.value(),
+			[=, id = theme.id, needed = theme.dark](
+					const QString &current,
+					bool dark) {
+				return (current == id) && (!picture || dark == needed);
+			}) | rpl::distinct_until_changed();
+	};
+
+	AddHeader(container, Text(u"С рисунком"_q, u"With a Picture"_q));
+	const auto &pictures = PictureThemes();
+	auto tiles = AddTiles(container, Tiles(int(pictures.size()) + 1));
+	const auto side = style::ConvertScale(120) * style::DevicePixelRatio();
+	SetupTile(
+		tiles[0],
+		Text(u"Своя картинка"_q, u"Your Picture"_q),
+		[=] {
+			return Tile{
+				.name = Text(u"Своя"_q, u"Your Own"_q),
+				.own = true,
+			};
+		},
+		state->current.value() | rpl::map(
+			rpl::mappers::_1 == OwnPictureThemeId()),
+		rpl::never<>());
+	tiles[0]->setClickedCallback([=] {
+		ChoosePicture(box, [=](QImage picture) {
+			ApplyPictureTheme(controller, picture);
+			refresh();
 		});
+	});
+	for (auto i = 0, count = int(pictures.size()); i != count; ++i) {
+		const auto &theme = pictures[i];
+		const auto button = tiles[i + 1];
+		SetupTile(button, NameOf(theme), [=, &theme] {
+			return Tile{
+				.name = NameOf(theme),
+				.background = ThemePicture(
+					theme.scene,
+					{ side, side * 4 / 5 },
+					kPreviewUnits),
+				.accent = QColor('#' + theme.day.accent),
+				.dark = theme.dark,
+			};
+		}, isCurrent(theme), rpl::never<>());
+		button->setClickedCallback([=, &theme] { apply(theme); });
 	}
+	AddFooter(container, Text(
+		u"К каждой теме подобраны цвета всего приложения. Если выбрать "
+		"свою картинку, RealGram возьмёт цвета из неё."_q,
+		u"Every theme has its own colors for the whole app. If you choose "
+		"your picture, RealGram takes the colors from it."_q));
 
-	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+	AddHeader(container, Text(u"Цветные"_q, u"Colors"_q));
+	const auto &colors = ColorThemes();
+	const auto switchTo = [=](bool dark) {
+		if (Window::Theme::IsNightMode() == dark) {
+			return;
+		}
+		const auto id = state->current.current();
+		Core::App().settings().setSystemDarkModeEnabled(false);
+		Window::Theme::ToggleNightMode();
+		Window::Theme::KeepApplied();
+		const auto &list = ColorThemes();
+		const auto i = ranges::find(list, id, &Theme::id);
+		if (i != end(list)) {
+			// Its background is another one for the night.
+			ApplyTheme(controller, *i);
+		}
+		refresh();
+	};
+	const auto toggle = Settings::AddButtonWithIcon(
+		container,
+		rpl::single(Text(u"Тёмный вид"_q, u"Dark Look"_q)),
+		st::settingsButtonNoIcon);
+	toggle->toggleOn(state->dark.value());
+	toggle->toggledChanges() | rpl::on_next([=](bool dark) {
+		crl::on_main(container, [=] { switchTo(dark); });
+	}, toggle->lifetime());
+	Ui::AddSkip(container, style::ConvertScale(6));
+
+	tiles = AddTiles(container, Tiles(int(colors.size())));
+	for (auto i = 0, count = int(colors.size()); i != count; ++i) {
+		const auto &theme = colors[i];
+		const auto button = tiles[i];
+		SetupTile(button, NameOf(theme), [=, &theme] {
+			const auto dark = state->dark.current();
+			const auto &variant = dark ? theme.night : theme.day;
+			return Tile{
+				.name = NameOf(theme),
+				.background = Images::GenerateGradient(
+					QSize(60, 60),
+					ThemeColors(variant)),
+				.accent = QColor('#' + variant.accent),
+				.dark = dark,
+			};
+		}, isCurrent(theme), state->dark.changes() | rpl::to_empty);
+		button->setClickedCallback([=, &theme] { apply(theme); });
+	}
+	Ui::AddSkip(container, style::ConvertScale(10));
+
+	box->addButton(tr::lng_box_done(), [=] { box->closeBox(); });
 }
 
 } // namespace RealGram

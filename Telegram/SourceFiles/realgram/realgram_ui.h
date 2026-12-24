@@ -9,6 +9,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 class PeerData;
 
 namespace Ui {
+class AbstractButton;
 class FlatLabel;
 class GenericBox;
 class SettingsButton;
@@ -109,6 +110,18 @@ void AddTextRow(
 	const QString &text,
 	const QString &detail,
 	Fn<void()> callback);
+
+// Rows of buttons of one size that take the whole width.
+struct TilesDescriptor {
+	int count = 0;
+	int columns = 4;
+	int height = 0;
+	int skip = 0;
+	int side = 0;
+};
+[[nodiscard]] std::vector<not_null<Ui::AbstractButton*>> AddTiles(
+	not_null<Ui::VerticalLayout*> container,
+	const TilesDescriptor &descriptor);
 
 // Fills a part of the box and fills it anew after every change, keeping the
 // place it is scrolled to.

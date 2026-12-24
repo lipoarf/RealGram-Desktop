@@ -96,6 +96,11 @@ public:
 		Fn<void(QString)> fail,
 		Fn<void(int /*percent*/)> progress = nullptr);
 
+	// RealGram: only uploads, the set is made of the documents later.
+	void startWithoutSet(
+		Fn<void(MTPInputDocument)> done,
+		Fn<void(QString)> fail);
+
 	void cancel();
 
 private:
@@ -118,6 +123,7 @@ private:
 	mtpRequestId _addRequestId = 0;
 
 	Fn<void(MTPmessages_StickerSet)> _done;
+	Fn<void(MTPInputDocument)> _doneWithoutSet;
 	Fn<void(QString)> _fail;
 	Fn<void(int)> _progress;
 	int _lastReportedPercent = -1;

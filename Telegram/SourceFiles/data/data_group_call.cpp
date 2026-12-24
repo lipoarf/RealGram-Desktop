@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "main/main_session.h"
+#include "realgram/profile/profile_card.h"
 
 namespace Data {
 namespace {
@@ -743,7 +744,9 @@ void GroupCall::applyParticipantsSlice(
 				return;
 			}
 			if (const auto about = data.vabout()) {
-				participantPeer->setAbout(qs(*about));
+				participantPeer->setAbout(RealGram::Profile::TakeAbout(
+					participantPeer,
+					qs(*about)));
 			}
 			const auto was = (i != end(_participants))
 				? std::make_optional(*i)

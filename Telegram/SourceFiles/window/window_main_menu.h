@@ -42,6 +42,10 @@ namespace Main {
 class Account;
 } // namespace Main
 
+namespace RealGram::Profile {
+class Cover;
+} // namespace RealGram::Profile
+
 namespace Window {
 
 class SessionController;
@@ -89,8 +93,13 @@ private:
 
 	void drawName(Painter &p);
 
+	// RealGram: the person's own banner behind their name.
+	void setupBanner();
+	void paintBanner(Painter &p, const QRect &cover);
+
 	const not_null<SessionController*> _controller;
 	object_ptr<Ui::UserpicButton> _userpicButton;
+	std::unique_ptr<RealGram::Profile::Cover> _banner;
 	Ui::Text::String _name;
 	int _nameVersion = 0;
 	object_ptr<ToggleAccountsButton> _toggleAccounts;

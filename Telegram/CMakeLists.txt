@@ -214,6 +214,19 @@ set(ayugram_files
         realgram/islands/islands_frame.h
         realgram/islands/islands_layer.cpp
         realgram/islands/islands_layer.h
+        realgram/profile/profile_box.cpp
+        realgram/profile/profile_box.h
+        realgram/profile/profile_card.cpp
+        realgram/profile/profile_card.h
+        realgram/profile/profile_code.cpp
+        realgram/profile/profile_code.h
+        realgram/profile/profile_cover.cpp
+        realgram/profile/profile_cover.h
+        realgram/profile/profile_frames.cpp
+        realgram/profile/profile_picture.cpp
+        realgram/profile/profile_picture.h
+        realgram/profile/profile_scenes.cpp
+        realgram/profile/profile_scenes.h
         realgram/recap/recap_count.cpp
         realgram/recap/recap_count.h
         realgram/recap/recap_counter.cpp
@@ -278,6 +291,8 @@ set(ayugram_files
         realgram/realgram_talk_scene.h
         realgram/realgram_text.cpp
         realgram/realgram_text.h
+        realgram/realgram_themes.cpp
+        realgram/realgram_themes.h
         realgram/realgram_themes_box.cpp
         realgram/realgram_themes_box.h
         realgram/realgram_timed.cpp

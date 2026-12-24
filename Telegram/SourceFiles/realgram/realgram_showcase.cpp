@@ -12,6 +12,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "core/core_settings.h"
 #include "data/data_chat_filters.h"
 #include "data/data_drafts.h"
+#include "data/data_peer.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "history/history.h"
@@ -21,8 +22,12 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "mainwindow.h"
+#include "realgram/profile/profile_box.h"
+#include "realgram/profile/profile_card.h"
 #include "realgram/realgram_recap.h"
+#include "realgram/realgram_themes.h"
 #include "realgram/realgram_themes_box.h"
+#include "ui/layers/generic_box.h"
 #include "ui/ui_utility.h"
 #include "window/themes/window_theme.h"
 #include "window/window_controller.h"
@@ -309,20 +314,82 @@ void Show::start() {
 		});
 		_steps.push_back([=] { take(theme + u"-narrow-list"_q); });
 	};
+	const auto profiles = [=] {
+		using namespace Profile;
+		const auto cards = std::vector<Card>{
+			{},
+			{ .scene = Scene::Mountains, .frame = Frame::Gold },
+			{ .scene = Scene::Neon, .frame = Frame::Neon },
+			{ .scene = Scene::Sakura, .frame = Frame::Sakura },
+			{ .frame = Frame::Fire },
+		};
+		for (auto i = 0, count = int(cards.size()); i != count; ++i) {
+			const auto card = cards[i];
+			_steps.push_back([=] {
+				window()->hideSettingsAndLayer(anim::type::instant);
+				SetCard(chat(i)->peer, card);
+				controller()->showPeerInfo(chat(i)->peer);
+			});
+			_steps.push_back([=] { take(u"person-%1"_q.arg(i)); });
+		}
+		_steps.push_back([=] {
+			window()->hideSettingsAndLayer(anim::type::instant);
+			SetCard(controller()->session().user(), {
+				.scene = Scene::Aurora,
+				.frame = Frame::Rainbow,
+			});
+			window()->widget()->showMainMenu();
+		});
+		_steps.push_back([=] {
+			take(u"own-menu"_q);
+			window()->hideSettingsAndLayer(anim::type::instant);
+			controller()->showPeerInfo(controller()->session().user());
+		});
+		_steps.push_back([=] {
+			take(u"own-profile"_q);
+			window()->hideSettingsAndLayer(anim::type::instant);
+			controller()->show(Box(DesignBox, controller()));
+		});
+		_steps.push_back([=] { take(u"design"_q); });
+	};
 	_steps.push_back([=] { fill(); resize(1240, 800); });
 	_steps.push_back([=] { take(u"empty"_q); open(0); });
 	look(Window::Theme::IsNightMode() ? u"night"_q : u"day"_q);
 	_steps.push_back(night);
 	_steps.push_back([=] { open(0); });
 	look(Window::Theme::IsNightMode() ? u"day"_q : u"night"_q);
-	for (auto i = 0; i != 4; ++i) {
+	for (const auto &theme : PictureThemes()) {
 		_steps.push_back([=] {
 			resize(1100, 760);
 			open(0);
-			ApplyTheme(controller(), i);
+			ApplyTheme(controller(), theme);
 		});
-		_steps.push_back([=] { take(u"theme-%1"_q.arg(i)); });
+		_steps.push_back([=] { take(u"theme-"_q + theme.id); });
 	}
+	_steps.push_back([=] {
+		resize(900, 860);
+		controller()->show(Box(ThemesBox, controller()));
+	});
+	_steps.push_back([=] {
+		take(u"themes-dark"_q);
+		window()->hideSettingsAndLayer(anim::type::instant);
+		ApplyTheme(controller(), ColorThemes().back());
+	});
+	profiles();
+	_steps.push_back([=] {
+		window()->hideSettingsAndLayer(anim::type::instant);
+		if (Window::Theme::IsNightMode()) {
+			night();
+		}
+	});
+	_steps.push_back([=] {
+		controller()->show(Box(ThemesBox, controller()));
+	});
+	_steps.push_back([=] {
+		take(u"themes-light"_q);
+		window()->hideSettingsAndLayer(anim::type::instant);
+	});
+	profiles();
 	_steps.push_back([=] { Core::Quit(); });
 	next();
 }

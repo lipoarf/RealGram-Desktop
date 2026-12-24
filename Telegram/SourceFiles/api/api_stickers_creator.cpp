@@ -453,6 +453,13 @@ void StickerUpload::start(
 	_session->uploader().upload(_uploadId, ready);
 }
 
+void StickerUpload::startWithoutSet(
+		Fn<void(MTPInputDocument)> done,
+		Fn<void(QString)> fail) {
+	_doneWithoutSet = std::move(done);
+	start(nullptr, std::move(fail));
+}
+
 void StickerUpload::cancel() {
 	if (_uploadId) {
 		_session->uploader().cancel(_uploadId);
@@ -464,6 +471,7 @@ void StickerUpload::cancel() {
 	}
 	_uploadLifetime.destroy();
 	_done = nullptr;
+	_doneWithoutSet = nullptr;
 	_fail = nullptr;
 	_progress = nullptr;
 }
@@ -556,7 +564,11 @@ void StickerUpload::uploadReady(const MTPInputFile &file) {
 			}
 		}, [](const auto &) {
 		});
-		if (inputDoc) {
+		if (inputDoc && _doneWithoutSet) {
+			const auto done = std::move(_doneWithoutSet);
+			cancel();
+			done(storage);
+		} else if (inputDoc) {
 			requestAddSticker(*inputDoc);
 		} else if (const auto fail = std::move(_fail)) {
 			cancel();

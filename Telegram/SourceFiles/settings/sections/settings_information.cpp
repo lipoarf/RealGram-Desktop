@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_account.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
+#include "realgram/profile/profile_card.h"
 #include "menu/menu_mark_as_read.h"
 #include "mtproto/mtproto_dc_options.h"
 #include "settings/business/settings_chatbots.h"
@@ -759,7 +760,8 @@ void SetupBio(
 			text = bio->getLastText();
 		}
 		changed->fire(*current != text);
-		const auto limit = self->isPremium() ? premiumLimit : defaultLimit;
+		const auto limit = (self->isPremium() ? premiumLimit : defaultLimit)
+			- RealGram::Profile::TakenLength(&self->session());
 		const auto countLeft = limit - Ui::ComputeFieldCharacterCount(bio);
 		countdown->setText(QString::number(countLeft));
 		countdown->setTextColorOverride(

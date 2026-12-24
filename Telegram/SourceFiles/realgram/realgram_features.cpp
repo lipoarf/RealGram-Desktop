@@ -9,6 +9,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 #include "main/main_session.h"
 #include "realgram/ai/ai_digest.h"
 #include "realgram/ai/ai_panel.h"
+#include "realgram/profile/profile_box.h"
 #include "realgram/realgram_archive_box.h"
 #include "realgram/realgram_backup.h"
 #include "realgram/realgram_chats_box.h"
@@ -47,6 +48,11 @@ void BuildFeatures(Settings::Builder::SectionBuilder &builder) {
 			.onClick = std::move(callback),
 		});
 	};
+	add(
+		u"design"_q,
+		st::menuIconPalette,
+		Text(u"Оформление профиля"_q, u"Profile Design"_q),
+		[=] { controller->show(Box(Profile::DesignBox, controller)); });
 	add(
 		u"talk"_q,
 		st::menuIconBot,

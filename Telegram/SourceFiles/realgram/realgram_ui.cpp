@@ -626,6 +626,35 @@ void ShowChoice(
 	}));
 }
 
+std::vector<not_null<Ui::AbstractButton*>> AddTiles(
+		not_null<Ui::VerticalLayout*> container,
+		const TilesDescriptor &descriptor) {
+	const auto [count, columns, height, skip, side] = descriptor;
+	const auto grid = container->add(
+		object_ptr<Ui::RpWidget>(container),
+		QMargins(side, 0, side, 0));
+	auto result = std::vector<not_null<Ui::AbstractButton*>>();
+	for (auto i = 0; i != count; ++i) {
+		result.push_back(Ui::CreateChild<Ui::AbstractButton>(grid));
+	}
+	const auto rows = (count + columns - 1) / columns;
+	grid->resize(grid->width(), rows * (height + skip) - skip);
+	grid->widthValue() | rpl::on_next([=, descriptor = descriptor](
+			int width) {
+		const auto all = descriptor.columns;
+		for (auto i = 0; i != descriptor.count; ++i) {
+			const auto left = (i % all) * width / all;
+			const auto right = (i % all + 1) * width / all;
+			result[i]->setGeometry(
+				left,
+				(i / all) * (descriptor.height + descriptor.skip),
+				right - left,
+				descriptor.height);
+		}
+	}, grid->lifetime());
+	return result;
+}
+
 void ShowConfirm(
 		not_null<Window::SessionController*> controller,
 		const QString &text,

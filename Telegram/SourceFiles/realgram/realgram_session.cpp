@@ -6,6 +6,7 @@ https://github.com/lipoarf/RealGram-Desktop/blob/dev/LEGAL
 */
 #include "realgram/realgram_session.h"
 
+#include "data/data_user.h"
 #include "main/main_session.h"
 #include "realgram/ai/ai_auto_reply.h"
 #include "realgram/ai/ai_autopilot.h"
@@ -26,7 +27,12 @@ void StartSession(not_null<Main::Session*> session) {
 	session->lifetime().make_state<Ai::Guest>(session);
 	session->lifetime().make_state<Ai::Watchdog>(session);
 	Kept::StartClearing(session);
-	crl::on_main(session, [=] { Pins::Load(session); });
+	crl::on_main(session, [=] {
+		Pins::Load(session);
+
+		// The person's own banner is in the full information.
+		session->user()->updateFull();
+	});
 }
 
 } // namespace RealGram
